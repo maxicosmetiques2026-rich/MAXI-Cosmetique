@@ -54,6 +54,25 @@ Deno.serve(async (req) => {
   let corps: Record<string, unknown>;
   try { corps = await req.json(); } catch { return reponse(h, 400, { erreur: 'Requête invalide' }); }
 
+  const url0 = Deno.env.get('SUPABASE_URL')!;
+  // Réinitialiser le mot de passe d'un membre : nouveau mot de passe provisoire, à changer à la connexion.
+  if (corps.action === 'reinitialiser') {
+    const profil = String(corps.profil_id ?? '');
+    if (!UUID.test(profil)) return reponse(h, 400, { erreur: 'Compte invalide' });
+    const appelant0 = createClient(url0, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: jeton } } });
+    const [{ data: qui0 }, { data: ok, error: errOk }] = await Promise.all([
+      appelant0.auth.getUser(),
+      appelant0.rpc('peut_gerer_profil', { p_profil: profil }),
+    ]);
+    if (!qui0?.user || errOk || ok !== true || qui0.user.id === profil) return reponse(h, 403, { erreur: "Vous n'avez pas le droit de réinitialiser ce mot de passe" });
+    const admin0 = createClient(url0, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+    const nouveau = motDePasseProvisoire();
+    const { error: errMaj } = await admin0.auth.admin.updateUserById(profil, { password: nouveau });
+    if (errMaj) return reponse(h, 500, { erreur: 'Réinitialisation impossible' });
+    await admin0.from('profils').update({ mdp_provisoire: true }).eq('id', profil);
+    return reponse(h, 200, { mot_de_passe_provisoire: nouveau });
+  }
+
   const nom = String(corps.nom_complet ?? '').trim();
   const identifiant = String(corps.identifiant ?? '').trim().toLowerCase();
   const telephone = corps.telephone ? String(corps.telephone).trim() : null;

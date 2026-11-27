@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Fenetre } from '../Fenetre';
 import { Icone } from '../Icone';
+import { cheminBoutique, naviguer } from '../navigation';
 import { FenetreRecu } from '../Recu';
 import type { Lieu } from '../lieux';
 import { useLieux } from '../lieux';
@@ -25,7 +26,7 @@ export interface Produit {
   id: string; nom: string; marque: string | null; variante: string | null; code_barres: string | null; prix_vente: number; prix_achat: number | null; categorie_id: string;
   reference?: string | null; description?: string | null; fournisseur_id?: string | null; photo_url?: string | null; prix_minimum?: number | null; est_pack?: boolean;
 }
-const CHAMPS_PRODUIT = 'id, nom, marque, variante, code_barres, prix_vente, prix_minimum, est_pack, categorie_id, reference, description, fournisseur_id, photo_url';
+export const CHAMPS_PRODUIT = 'id, nom, marque, variante, code_barres, prix_vente, prix_minimum, est_pack, categorie_id, reference, description, fournisseur_id, photo_url';
 type Operation = 'entree' | 'sortie' | 'vente';
 
 const fcfa = (n: number) => new Intl.NumberFormat('fr-FR').format(Math.round(n));
@@ -71,7 +72,15 @@ export function Stock({ lieu }: { lieu: Lieu }) {
   const peutCatalogue = direction || affectations.some((a) => a.role === 'gerant' || a.role === 'gestionnaire_stock');
   const peutVendre = direction || roleIci === 'gerant' || roleIci === 'vendeur';
   // Retirer un produit du catalogue : direction et gérantes seulement.
-  const peutRetirer = direction || affectations.some((a) => a.role === 'gerant');
+  // Supprimer un produit : la direction seulement (Directrice, Assistante, responsable d'enseigne).
+  const peutRetirer = direction;
+  const peutArchiverFournisseur = direction || affectations.some((a) => a.role === 'gerant');
+  async function supprimerProduit(p: Produit) {
+    if (!confirm(`Supprimer « ${nomProduit(p)} » du catalogue ? Il n’apparaîtra plus à la vente ; son historique reste.`)) return;
+    const { error } = await supabase.rpc('retirer_produit', { p_produit: p.id });
+    if (error) return setErreur(messageErreur(error));
+    await charger();
+  }
   const gerante = direction || roleIci === 'gerant';
   const voitFournisseurs = direction || affectations.some((a) => a.role === 'gerant' || a.role === 'gestionnaire_stock' || a.role === 'comptable');
 
@@ -178,8 +187,9 @@ export function Stock({ lieu }: { lieu: Lieu }) {
 
       <div className="rangee-actions actions-stock">
         {lieu.magasin_general && peutGererStock && (
-          <button className="bouton bouton-principal" onClick={() => setOperation('sortie')}><Icone nom="transferts" taille={20} /> Sortie vers une boutique</button>
+          <button className="bouton" onClick={() => setOperation('sortie')}><Icone nom="sortie" taille={20} /> Sortie vers une boutique</button>
         )}
+        <button className="bouton" onClick={() => naviguer(cheminBoutique(lieu.id, '/transferts') + '?nouveau=1')}><Icone nom="transferts" taille={20} /> Transfert</button>
         {lieu.magasin_general && peutVendre && (
           <button className="bouton" onClick={() => setOperation('vente')}><Icone nom="caisse" taille={20} /> Vente directe</button>
         )}
@@ -302,6 +312,14 @@ export function Stock({ lieu }: { lieu: Lieu }) {
                         {q}<small> {q > 1 ? 'unités' : 'unité'}</small>
                       </span>
                       )}
+                      {(peutCatalogue || peutRetirer) && (
+                        <span className="ligne-produit-actions" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                          {peutCatalogue && <button type="button" className="bouton-icone" title="Modifier le produit" aria-label={`Modifier ${nomProduit(p)}`}
+                            onClick={() => (p.est_pack ? setFormPack(p) : setEdition(p))}><Icone nom="crayon" taille={17} /></button>}
+                          {peutRetirer && <button type="button" className="bouton-icone bouton-icone-danger" title="Supprimer le produit" aria-label={`Supprimer ${nomProduit(p)}`}
+                            onClick={() => void supprimerProduit(p)}><Icone nom="corbeille" taille={17} /></button>}
+                        </span>
+                      )}
                     </li>
                   );
                 })}
@@ -315,7 +333,7 @@ export function Stock({ lieu }: { lieu: Lieu }) {
         : onglet === 'inventaires' ? <Inventaires lieu={lieu} produits={produits} categories={categories} peutLancer={peutGererStock} peutValider={gerante} />
         : onglet === 'alertes' ? <Alertes lieu={lieu} categories={categories} peutRetirer={peutGererStock} />
         : onglet === 'pertes' ? <Pertes lieu={lieu} produits={produits} categories={categories} peutValider={peutGererStock} />
-        : <Fournisseurs peutGerer={peutCatalogue} peutArchiver={peutRetirer} />}
+        : <Fournisseurs peutGerer={peutCatalogue} peutArchiver={peutArchiverFournisseur} />}
     </div>
   );
 }
@@ -463,7 +481,7 @@ export function OperationStock({ type, lieu, produits, qte, chemin, fermer, apre
 
   const titre = type === 'entree' ? 'Nouvelle entrée de stock' : type === 'sortie' ? 'Sortie vers une boutique' : 'Nouvelle vente';
   const sousTitre = type === 'entree' ? `Arrivage à ${lieu.nom} : produits, quantités, coût d’achat, provenance.`
-    : type === 'sortie' ? `Depuis ${lieu.nom} : les produits partent tout de suite.` : `${lieu.nom} : client, articles, remise. Le reçu s’ouvre après l’encaissement.`;
+    : type === 'sortie' ? (saisitAchat ? `Depuis ${lieu.nom} : les produits partent tout de suite.` : `Depuis ${lieu.nom} : la sortie part après l’autorisation de la Directrice ou de l’Assistante.`) : `${lieu.nom} : client, articles, remise. Le reçu s’ouvre après l’encaissement.`;
   // Options du sélecteur, rangées par catégorie.
   const options = (courant: string) => {
     const groupes = new Map<string, Produit[]>();
@@ -643,6 +661,7 @@ export function FormProduit({ produit, categories, chemin, fermer, apres, codeIn
   const [photo, setPhoto] = useState<File | null>(null);
   const { fournisseurs } = useFournisseurs();
   const saisitAchat = useSession().profil?.role === 'super_admin';
+  const fixePrix = ['super_admin', 'responsable_enseigne'].includes(useSession().profil?.role ?? '');
   const [erreur, setErreur] = useState('');
   const [envoi, setEnvoi] = useState(false);
   const champ = (k: keyof typeof f) => ({ value: f[k], onChange: (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value }) });
@@ -687,7 +706,7 @@ export function FormProduit({ produit, categories, chemin, fermer, apres, codeIn
       </div>
       <div className="grille-champs">
         {saisitAchat && <label className="champ"><span>Prix d’achat (FCFA) <span className="discret">(facultatif, modifiable plus tard)</span></span><input {...champ('achat')} type="number" inputMode="numeric" min={0} /></label>}
-        <label className="champ"><span>Prix de vente (FCFA) <span className="discret">(facultatif)</span></span><input {...champ('prix')} type="number" inputMode="numeric" min={0} placeholder="À renseigner" /></label>
+        <label className="champ"><span>Prix de vente (FCFA) <span className="discret">{fixePrix ? '(facultatif)' : '(fixé par la direction)'}</span></span><input {...champ('prix')} type="number" inputMode="numeric" min={0} placeholder="À renseigner" disabled={!fixePrix} /></label>
       </div>
       <div className="grille-champs">
         <label className="champ"><span>Code-barres <span className="discret">(facultatif)</span></span><input {...champ('code')} inputMode="numeric" maxLength={14} /></label>

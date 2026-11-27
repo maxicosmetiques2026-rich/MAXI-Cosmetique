@@ -129,6 +129,21 @@ export function Clients({ lieu }: { lieu: Lieu }) {
   const [fiche, setFiche] = useState<Client | null>(null);
   const [edition, setEdition] = useState<Client | 'nouveau' | null>(null);
   const [dettes, setDettes] = useState<Record<string, number>>({});
+  // Fidélité : passages en boutique (ventes validées) et points de chaque client.
+  const [fid, setFid] = useState<{ passages: Record<string, number>; points: Record<string, number>; valeur: number; seuil: number }>({ passages: {}, points: {}, valeur: 10, seuil: 100 });
+  useEffect(() => {
+    void Promise.all([
+      supabase.from('ventes').select('client_id').eq('statut', 'validee').not('client_id', 'is', null).limit(20000),
+      supabase.from('mouvements_points').select('client_id, points').limit(20000),
+      supabase.from('parametres').select('cle, valeur').in('cle', ['fidelite_valeur_point', 'fidelite_seuil_remise']),
+    ]).then(([v, m, p]) => {
+      const passages: Record<string, number> = {}; const points: Record<string, number> = {};
+      for (const x of (v.data ?? []) as { client_id: string }[]) passages[x.client_id] = (passages[x.client_id] ?? 0) + 1;
+      for (const x of (m.data ?? []) as { client_id: string; points: number }[]) points[x.client_id] = (points[x.client_id] ?? 0) + x.points;
+      const reg = Object.fromEntries(((p.data ?? []) as { cle: string; valeur: unknown }[]).map((x) => [x.cle, Number(x.valeur)]));
+      setFid({ passages, points, valeur: reg.fidelite_valeur_point ?? 10, seuil: reg.fidelite_seuil_remise ?? 100 });
+    });
+  }, [clients]);
   useEffect(() => {
     void supabase.from('mouvements_credit').select('client_id, nature, montant').limit(10000).then(({ data }) => {
       const m: Record<string, number> = {};
@@ -174,6 +189,16 @@ export function Clients({ lieu }: { lieu: Lieu }) {
                     <span className="ligne-titre">{nomClient(c)}</span>
                     <span className="discret petit">{[c.telephone, `client depuis le ${jour(c.cree_le)}`].filter(Boolean).join(' · ')}</span>
                   </div>
+                  {(() => {
+                    const pas = fid.passages[c.id] ?? 0, pts = Math.max(0, fid.points[c.id] ?? 0), val = pts * fid.valeur;
+                    const pret = val > 0 && val >= fid.seuil;
+                    return (
+                      <span className={'client-fidelite' + (pret ? ' pret' : '')} title={`${pas} passage(s) · ${pts} point(s)`}>
+                        <span className="client-fidelite-passages"><Icone nom="boutiques" taille={14} /> {pas} passage{pas > 1 ? 's' : ''}</span>
+                        {val > 0 && <span className="client-fidelite-valeur">{pret ? <Icone nom="pointage" taille={13} /> : null} {fcfa(val)} F</span>}
+                      </span>
+                    );
+                  })()}
                   {(dettes[c.id] ?? 0) > 0 && <span className="puce puce-alerte">Doit {fcfa(dettes[c.id])} F</span>}
                 </li>
               ))}

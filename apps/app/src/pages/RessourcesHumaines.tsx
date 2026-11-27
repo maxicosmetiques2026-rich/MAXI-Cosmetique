@@ -173,13 +173,39 @@ function FicheEmploye({ employe, directrice, lieux, nomLieu, fermer, apres }: { 
   const [sortie, setSortie] = useState(false);
   const [erreur, setErreur] = useState('');
   const maj = (k: keyof typeof v) => (e: { target: { value: string } }) => setV({ ...v, [k]: e.target.value });
+  // Comptes de l'application sans fiche RH : proposés à l'ajout d'un employé (créés dans Utilisateurs).
+  const [comptes, setComptes] = useState<{ id: string; nom_complet: string; telephone: string | null; poste: string | null; boutique: string | null; role: string }[]>([]);
+  const [profilLie, setProfilLie] = useState<string | null>(employe?.profil_id ?? null);
+  const [chercheCompte, setChercheCompte] = useState('');
+  useEffect(() => {
+    if (employe) return;
+    void Promise.all([
+      supabase.from('profils').select('id, nom_complet, telephone, poste, role').eq('actif', true).order('nom_complet'),
+      supabase.from('affectations').select('profil_id, boutique_id, role'),
+      supabase.from('employes').select('profil_id').not('profil_id', 'is', null),
+    ]).then(([p, a, e]) => {
+      const lies = new Set(((e.data ?? []) as { profil_id: string }[]).map((x) => x.profil_id));
+      const affs = (a.data ?? []) as { profil_id: string; boutique_id: string; role: string }[];
+      setComptes(((p.data ?? []) as { id: string; nom_complet: string; telephone: string | null; poste: string | null; role: string }[])
+        .filter((x) => !lies.has(x.id))
+        .map((x) => { const af = affs.find((y) => y.profil_id === x.id); return { ...x, boutique: af?.boutique_id ?? null, role: af?.role ?? x.role }; }));
+    });
+  }, [employe]);
+  const POSTE_ROLE: Record<string, string> = { gerant: 'Gérante', superviseur: 'Superviseur', vendeur: 'Vendeuse', gestionnaire_stock: 'Magasinier', comptable: 'Comptable', super_admin: 'Direction' };
+  function choisirCompte(c: (typeof comptes)[number]) {
+    const mots = c.nom_complet.trim().split(/\s+/);
+    setProfilLie(c.id);
+    setV({ ...v, nom: mots.length > 1 ? mots.slice(1).join(' ') : mots[0], prenom: mots.length > 1 ? mots[0] : '', telephone: c.telephone ?? v.telephone,
+      poste: c.poste ?? POSTE_ROLE[c.role] ?? v.poste, lieu: c.boutique ?? v.lieu });
+  }
+  const comptesVus = comptes.filter((c) => !chercheCompte.trim() || c.nom_complet.toLowerCase().includes(chercheCompte.trim().toLowerCase()));
   async function soumettre(e: FormEvent) {
     e.preventDefault();
     if (v.nom.trim().length < 2 || v.poste.trim().length < 2) return setErreur('Le nom et le poste sont obligatoires.');
     const { error } = await supabase.rpc('enregistrer_employe', {
       p_id: employe?.id ?? null, p_nom: v.nom, p_prenom: v.prenom || null, p_telephone: v.telephone || null, p_poste: v.poste,
       p_boutique: v.lieu || null, p_type_contrat: v.contrat, p_date_embauche: v.embauche, p_fin_contrat: v.fin || null,
-      p_salaire_base: lireMontant(v.salaire), p_profil: employe?.profil_id ?? null, p_note: v.note || null,
+      p_salaire_base: lireMontant(v.salaire), p_profil: profilLie, p_note: v.note || null,
     });
     if (error) return setErreur(messageErreur(error));
     await apres(); fermer();
@@ -219,6 +245,22 @@ function FicheEmploye({ employe, directrice, lieux, nomLieu, fermer, apres }: { 
     <Fenetre titre={employe ? 'Modifier ' + nomComplet(employe) : 'Nouvel employé'} icone="equipe" fermer={fermer}
       pied={<><button className="bouton bouton-principal" form="form-employe">Enregistrer</button><button className="bouton" onClick={fermer}>Annuler</button></>}>
       <form id="form-employe" className="formulaire" onSubmit={soumettre}>
+        {!employe && comptes.length > 0 && (
+          <section className="comptes-proposes" aria-label="Comptes de l’application">
+            <span className="comptes-proposes-titre"><Icone nom="compte" taille={16} /> Comptes de l’application sans fiche RH : choisissez-en un pour remplir la fiche</span>
+            {comptes.length > 6 && <input className="comptes-proposes-recherche" value={chercheCompte} onChange={(e) => setChercheCompte(e.target.value)} placeholder="Chercher un compte…" aria-label="Chercher un compte" />}
+            <div className="comptes-proposes-liste">
+              {comptesVus.map((c) => (
+                <button key={c.id} type="button" className={'compte-propose' + (profilLie === c.id ? ' actif' : '')} aria-pressed={profilLie === c.id}
+                  onClick={() => (profilLie === c.id ? setProfilLie(null) : choisirCompte(c))}>
+                  <span className="compte-propose-avatar">{c.nom_complet.split(/\s+/).slice(0, 2).map((x) => x[0]?.toUpperCase()).join('')}</span>
+                  <span className="compte-propose-texte"><strong>{c.nom_complet}</strong><small>{c.poste ?? POSTE_ROLE[c.role] ?? ''}{c.boutique ? ` · ${nomLieu(c.boutique)}` : ''}</small></span>
+                </button>
+              ))}
+            </div>
+            {profilLie && <small className="discret">La fiche sera liée à ce compte de l’application.</small>}
+          </section>
+        )}
         <div className="grille-champs">
           <label className="champ"><span>Nom</span><input value={v.nom} onChange={maj('nom')} maxLength={80} required /></label>
           <label className="champ"><span>Prénom</span><input value={v.prenom} onChange={maj('prenom')} maxLength={80} /></label>

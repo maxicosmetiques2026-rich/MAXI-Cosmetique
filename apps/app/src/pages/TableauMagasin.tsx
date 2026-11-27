@@ -4,7 +4,10 @@ import type { Lieu } from '../lieux';
 import { cheminBoutique, naviguer } from '../navigation';
 import { FiltrePeriode, periodeMois, type Periode } from '../Periode';
 import { supabase } from '../supabase';
-import { chargerCouts } from '../couts';
+import { avecCouts, chargerCouts } from '../couts';
+import { useSession } from '../session';
+import { CHAMPS_PRODUIT, type Produit } from './Stock';
+import { FormReception, useArrivages } from './StockPlus';
 
 // Tableau de bord d'un magasin : un dépôt, pas une boutique.
 // Ce qui compte ici : ce qu'il y a en stock et ce que ça vaut, ce qui va périmer,
@@ -24,6 +27,20 @@ export function TableauMagasin({ lieu }: { lieu: Lieu }) {
   const [peremptions, setPeremptions] = useState<{ produit_id: string; peremption: string }[]>([]);
   const [demandes, setDemandes] = useState<Demande[]>([]);
   const [sorties, setSorties] = useState<Demande[]>([]);
+  const [arrivage, setArrivage] = useState(false);
+  const [produits, setProduits] = useState<Produit[] | null>(null);
+  const [recharge, setRecharge] = useState(0);
+  const { profil, affectations } = useSession();
+  const role = affectations.find((a) => a.boutique_id === lieu.id)?.role;
+  const gereStock = profil?.role === 'super_admin' || profil?.role === 'responsable_enseigne' || role === 'gerant' || role === 'gestionnaire_stock';
+  const { recharger: rechargerArrivages } = useArrivages(lieu.id, gereStock);
+  async function ouvrirArrivage() {
+    setArrivage(true);
+    if (!produits) {
+      const [p, couts] = await Promise.all([supabase.from('produits').select(CHAMPS_PRODUIT).eq('actif', true).order('nom').limit(5000), chargerCouts()]);
+      setProduits(avecCouts((p.data ?? []) as unknown as Produit[], couts));
+    }
+  }
 
   // Stock, péremptions et demandes : indépendants de la période.
   useEffect(() => {
@@ -41,7 +58,7 @@ export function TableauMagasin({ lieu }: { lieu: Lieu }) {
       setPeremptions((pe.data ?? []) as { produit_id: string; peremption: string }[]);
       setDemandes((d.data ?? []) as unknown as Demande[]);
     });
-  }, [lieu.id]);
+  }, [lieu.id, recharge]);
 
   // Entrées et sorties de la période.
   useEffect(() => {
@@ -78,6 +95,14 @@ export function TableauMagasin({ lieu }: { lieu: Lieu }) {
 
   return (
     <div className="pile">
+      <div className="rangee-actions actions-stock actions-magasin">
+        {gereStock && <button className="bouton" onClick={() => void ouvrirArrivage()}><Icone nom="ajouter" taille={20} /> Nouvel arrivage</button>}
+        <button className="bouton" onClick={() => naviguer(cheminBoutique(lieu.id, '/transferts') + '?nouveau=1')}><Icone nom="transferts" taille={20} /> Transfert</button>
+        <button className="bouton" onClick={versStock}><Icone nom="stock" taille={20} /> Produits disponibles</button>
+      </div>
+      {arrivage && produits && <FormReception lieu={lieu} produits={produits}
+        fermer={() => { setArrivage(false); void rechargerArrivages(); }}
+        apres={async () => { setArrivage(false); await rechargerArrivages(); setRecharge((x) => x + 1); }} />}
       {!!demandes.length && (
         <section className="alerte-stock" role="status">
           <span className="alerte-stock-icone"><Icone nom="transferts" taille={24} /></span>

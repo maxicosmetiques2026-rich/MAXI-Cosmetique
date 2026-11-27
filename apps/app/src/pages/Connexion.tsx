@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from 'react';
+import { SceneBoutique } from '../Bienvenue';
+import { Icone } from '../Icone';
 import { Logo, salutation } from '../Marque';
 import { useSession } from '../session';
 import { configurationManquante } from '../supabase';
@@ -40,15 +42,16 @@ export function Connexion() {
         <form onSubmit={soumettre} className="formulaire" noValidate>
           <label className="champ">
             <span>Identifiant</span>
+            <span className="champ-icone"><Icone nom="compte" taille={18} />
             <input
               value={identifiant} onChange={(e) => setIdentifiant(e.target.value)}
               autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false}
               enterKeyHint="next" required placeholder="ex. awa.k"
-            />
+            /></span>
           </label>
           <label className="champ">
             <span>Mot de passe</span>
-            <div className="champ-avec-bouton">
+            <div className="champ-avec-bouton champ-icone"><Icone nom="cadenas" taille={18} />
               <input
                 type={voir ? 'text' : 'password'} value={motDePasse} onChange={(e) => setMotDePasse(e.target.value)}
                 autoComplete="current-password" enterKeyHint="go" required
@@ -60,7 +63,7 @@ export function Connexion() {
           </label>
           {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}
           <button className="bouton bouton-principal" disabled={envoi}>
-            {envoi ? 'Connexion…' : 'Se connecter'}
+            {envoi ? 'Connexion…' : <><Icone nom="fleche" taille={18} /> Se connecter</>}
           </button>
         </form>
         <p className="discret petit" style={{ textAlign: 'center' }}>
@@ -71,6 +74,8 @@ export function Connexion() {
           <span className="bazar"><Logo enseigne="bazar" /></span>
         </div>
       </div>
+      {/* En bas de l'écran : dans la boutique, la vendeuse accueille une cliente au comptoir */}
+      <div className="connexion-scene" aria-hidden="true"><SceneBoutique ouvert /></div>
     </main>
   );
 }

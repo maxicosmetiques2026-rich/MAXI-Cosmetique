@@ -3,6 +3,7 @@ import { Fenetre } from '../Fenetre';
 import { Icone } from '../Icone';
 import type { Lieu } from '../lieux';
 import { messageErreur, supabase } from '../supabase';
+import { useSession } from '../session';
 import type { Categorie, Produit } from './Stock';
 import { ChampScan } from './StockPlus';
 
@@ -72,6 +73,8 @@ export function FormPack({ pack, produits, categories, chemin, voitMarges, ferme
   const [categorie, setCategorie] = useState(pack?.categorie_id ?? '');
   const sansCategorie = categories.find((c) => !c.parent_id && c.nom === 'Sans catégorie')?.id ?? '';
   const [prix, setPrix] = useState(pack ? String(pack.prix_vente) : '');
+  // Prix du pack : fixé par la direction ; une gérante crée le pack, la direction lui donne son prix.
+  const fixePrix = ['super_admin', 'responsable_enseigne'].includes(useSession().profil?.role ?? '');
   const [code, setCode] = useState(pack?.code_barres ?? '');
   const [lignes, setLignes] = useState<Composant[]>([]);
   const [erreur, setErreur] = useState('');
@@ -87,7 +90,7 @@ export function FormPack({ pack, produits, categories, chemin, voitMarges, ferme
   async function enregistrer() {
     setErreur('');
     if (!pack && nom.trim().length < 2) return setErreur('Donnez un nom au pack.');
-    if (!pack && (!p || p <= 0)) return setErreur('Indiquez le prix du pack.');
+    if (fixePrix && !pack && (!p || p <= 0)) return setErreur('Indiquez le prix du pack.');
     if (lignes.length < 2) return setErreur('Un pack compte au moins deux produits.');
     setEnvoi(true);
     let id = pack?.id ?? null;
@@ -112,7 +115,7 @@ export function FormPack({ pack, produits, categories, chemin, voitMarges, ferme
         {!pack && (
           <div className="grille-champs">
             <label className="champ"><span>Nom du pack <span className="requis">*</span></span><input value={nom} onChange={(e) => setNom(e.target.value)} maxLength={120} placeholder="ex. Coffret éclat" autoFocus /></label>
-            <label className="champ"><span>Prix du pack (FCFA) <span className="requis">*</span></span><input type="number" inputMode="numeric" min={0} value={prix} onChange={(e) => setPrix(e.target.value)} placeholder={valeurSeparee ? `vendus séparément : ${fcfa(valeurSeparee)}` : ''} /></label>
+            <label className="champ"><span>Prix du pack (FCFA) {fixePrix ? <span className="requis">*</span> : <span className="discret">(fixé par la direction)</span>}</span><input type="number" inputMode="numeric" min={0} value={prix} disabled={!fixePrix} onChange={(e) => setPrix(e.target.value)} placeholder={valeurSeparee ? `vendus séparément : ${fcfa(valeurSeparee)}` : ''} /></label>
           </div>
         )}
         <section className="bloc-articles-pack">

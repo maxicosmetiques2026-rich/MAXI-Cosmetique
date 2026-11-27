@@ -20,6 +20,19 @@ export function bip() {
 }
 
 /**
+ * Code tapé par une douchette réglée en clavier américain sur un PC en clavier français (AZERTY) :
+ * les chiffres arrivent en « &é"'(-è_çà ». On les remet en chiffres ; un code normal ne change pas.
+ */
+const AZERTY: Record<string, string> = { '&': '1', 'é': '2', '"': '3', "'": '4', '(': '5', '-': '6', 'è': '7', '_': '8', 'ç': '9', 'à': '0' };
+export function codeScanne(brut: string) {
+  const s = brut.trim();
+  if (s.length >= 6 && [...s].every((c) => c in AZERTY || /[0-9]/.test(c)) && [...s].some((c) => c in AZERTY)) {
+    return [...s].map((c) => AZERTY[c] ?? c).join('');
+  }
+  return s;
+}
+
+/**
  * Douchette : écoute le clavier hors des champs de saisie. Une suite de caractères tapés
  * à moins de 60 ms d'intervalle et terminée par Entrée est un code scanné.
  */
@@ -36,7 +49,7 @@ export function useDouchette(surCode: (code: string) => void, actif = true) {
       if (t - dernier > 60) tampon = '';
       dernier = t;
       if (e.key === 'Enter') {
-        if (tampon.length >= 4) { e.preventDefault(); rappel.current(tampon); }
+        if (tampon.length >= 4) { e.preventDefault(); rappel.current(codeScanne(tampon)); }
         tampon = '';
         return;
       }

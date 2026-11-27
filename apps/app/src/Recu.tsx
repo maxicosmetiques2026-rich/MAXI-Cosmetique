@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Icone } from './Icone';
 import { enseigneDe } from './Marque';
-import { partagerFichier, pdfTexte, telecharger, type LignePdf } from './pdf';
+import { partagerFichier, pdfTexte, type LignePdf } from './pdf';
 import { messageErreur, supabase } from './supabase';
 import { chargerReglages, dateReglee, reglages } from './reglages';
 
@@ -234,29 +234,17 @@ export function numeroWhatsapp(tel: string | null) {
   return chiffres.length === 8 ? '228' + chiffres : chiffres;
 }
 
-/** Fenêtre du reçu : aperçu, impression, PDF, partage. */
+/** Fenêtre du reçu : aperçu, impression sur l'imprimante à tickets du PC, partage. */
 export function FenetreRecu({ venteId, fermer, donnees }: { venteId: string; fermer: () => void; donnees?: DonneesRecu }) {
   const [r, setR] = useState<DonneesRecu | null>(donnees ?? null);
   const [erreur, setErreur] = useState('');
   const [etat, setEtat] = useState('');
   useEffect(() => { if (!donnees) chargerRecu(venteId).then(setR).catch((e) => setErreur(e.message)); }, [venteId, donnees]);
 
-  async function bluetooth() {
-    if (!r) return;
-    setEtat('Envoi à l’imprimante…'); setErreur('');
-    try { await imprimerBluetooth(r); setEtat('Reçu imprimé.'); }
-    catch (e) { setEtat(''); setErreur((e as Error).message.includes('cancelled') ? 'Aucune imprimante choisie.' : (e as Error).message); }
-  }
   async function partager() {
     if (!r) return;
     const resultat = await partagerFichier(pdfRecu(r), `ticket-${r.numero}.pdf`, 'Ticket ' + r.numero);
     if (resultat === 'telecharge') setEtat('Ce navigateur ne partage pas de fichier : le PDF a été téléchargé.');
-  }
-  function whatsapp() {
-    if (!r) return;
-    const texte = lignesTicket(r, 32).map((l) => l.t).join('\n');
-    const numero = numeroWhatsapp(r.telephone);
-    window.open(`https://wa.me/${numero}?text=${encodeURIComponent(texte)}`, '_blank', 'noopener');
   }
 
   return (
@@ -272,10 +260,8 @@ export function FenetreRecu({ venteId, fermer, donnees }: { venteId: string; fer
         {etat && <p className="alerte alerte-succes" role="status">{etat}</p>}
         {r && (
           <div className="rangee-actions recu-actions">
-            {bluetoothDisponible() && <button className="bouton bouton-principal" onClick={bluetooth}><Icone nom="caisse" taille={18} /> Imprimer en Bluetooth</button>}
-            <button className="bouton" onClick={() => window.print()}><Icone nom="caisse" taille={18} /> Imprimer</button>
-            <button className="bouton" onClick={() => telecharger(pdfRecu(r), `ticket-${r.numero}.pdf`)}><Icone nom="facture" taille={18} /> PDF</button>
-            <button className="bouton" onClick={whatsapp}><Icone nom="messages" taille={18} /> WhatsApp{r.telephone ? '' : '…'}</button>
+            {/* L'impression part sur la petite imprimante à tickets branchée au PC. */}
+            <button className="bouton bouton-principal" onClick={() => window.print()} autoFocus><Icone nom="caisse" taille={18} /> Imprimer</button>
             <button className="bouton" onClick={partager}><Icone nom="sortie" taille={18} /> Partager</button>
           </div>
         )}

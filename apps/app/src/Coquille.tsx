@@ -2,6 +2,7 @@ import type React from 'react';
 // Coquille : entête, barre latérale (générale ou propre au module ouvert), bouton retour.
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Cloche } from './Cloche';
+import { BoutonsZoom } from './Zoom';
 import { Icone } from './Icone';
 import { dateDuJour, LogoRond } from './Marque';
 import { useEnseignes, useLieux, type Lieu } from './lieux';
@@ -26,12 +27,13 @@ function useMinute() {
  * - le groupe (accueil) : les volets de pilotage, puis la liste des boutiques accessibles ;
  * - une boutique (`boutique` fourni) : son tableau de bord et ses volets d'opérations.
  */
-import { BandeauFileVentes, DROIT_DU_VOLET, estRetire, SurveillanceInactivite, useDroitsRetires } from './Robustesse';
+import { BandeauFileVentes, DROIT_DU_VOLET, estRetire, SurveillanceInactivite, useDroitsRetires, useModulesRetires } from './Robustesse';
 import { useNonLus } from './nonLus';
 
 export function Coquille({ chemin, titre, boutique = null, children }: { chemin: string; titre: string; boutique?: Lieu | null; children: ReactNode }) {
   const { profil, affectations, roles, deconnecter } = useSession();
   const retires = useDroitsRetires();
+  const modulesRetires = useModulesRetires();
   const lieux = useLieux();
   const enseignes = useEnseignes();
   const directrice = profil?.role === 'super_admin';
@@ -72,14 +74,14 @@ export function Coquille({ chemin, titre, boutique = null, children }: { chemin:
   // Au niveau d'une boutique, les volets dépendent du rôle tenu dans CETTE boutique.
   const voletsBoutique = boutique
     ? voletsPour(rolesDansBoutique(profil, affectations, boutique.id), boutique.magasin_general).toutes
-        .filter((e: Entree) => !(DROIT_DU_VOLET[e.chemin] && estRetire(retires, DROIT_DU_VOLET[e.chemin], boutique.id)))
+        .filter((e: Entree) => !(DROIT_DU_VOLET[e.chemin] && estRetire(retires, DROIT_DU_VOLET[e.chemin], boutique.id)) && !modulesRetires.has(e.chemin))
         .map((e: Entree) => ({ ...e, chemin: cheminBoutique(boutique.id, e.chemin) }))
     : [];
   const module = moduleDe(chemin);
   const moduleOuvert = MODULES_GROUPE.find((m) => m.id === module);
   // Dans un module, l'élément actif de la barre prend la couleur du module (comme à La Termitière).
   const teinteModule = (module ? { '--teinte': TEINTES[module] } : undefined) as React.CSSProperties | undefined;
-  const entree = (c: string) => ENTREES.find((e) => e.chemin === c && autorise(e, roles));
+  const entree = (c: string) => ENTREES.find((e) => e.chemin === c && autorise(e, roles) && !modulesRetires.has(e.chemin));
   // Le tableau de bord d'un module ou d'une boutique n'est actif que sur sa propre adresse.
   const exacts = ['/depenses', '/rh', '/site', '/enseignes', ...(boutique ? [cheminBoutique(boutique.id)] : [])];
   const actif = (c: string) => (c === '/' || exacts.includes(c) ? chemin === c : chemin === c || chemin.startsWith(c + '/'));
@@ -96,6 +98,19 @@ export function Coquille({ chemin, titre, boutique = null, children }: { chemin:
     : chemin.startsWith('/site/') ? { chemin: '/site', libelle: 'Site web' }
     : { chemin: '/', libelle: 'Accueil' };
   const aller = (c: string) => { if (menu) fermerMenu(); naviguer(c); };
+  // Barre de navigation mobile : les volets les plus utilisés de l'écran où l'on se trouve, puis « Menu ».
+  const estDirectrice = profil.role === 'super_admin';
+  const navMobile: { chemin: string; libelle: string; icone: string }[] = (() => {
+    if (boutique) {
+      const ordre = boutique.magasin_general ? ['', '/stock', '/transferts', '/ventes', '/messages'] : ['', '/caisse', '/stock', '/ventes', '/messages'];
+      return ordre.map((v) => voletsBoutique.find((e) => e.chemin === cheminBoutique(boutique.id, v))).filter(Boolean).slice(0, 4)
+        .map((e) => ({ chemin: e!.chemin, libelle: e!.court ?? e!.libelle, icone: e!.icone }));
+    }
+    const onglets = module === 'depenses' ? ONGLETS_DEPENSES : module === 'rh' ? ONGLETS_RH : module === 'site' ? ONGLETS_SITE : null;
+    if (onglets) return onglets.filter((o) => !o.directrice || estDirectrice).slice(0, 4);
+    return ['/', '/enseignes', '/messages', '/tableau', '/compte'].map((c) => entree(c)).filter(Boolean).slice(0, 4)
+      .map((e) => ({ chemin: e!.chemin, libelle: e!.court ?? e!.libelle, icone: e!.icone }));
+  })();
   const role = profil.role !== 'employe' ? libelleCompte(profil)
     : affectations.length === 1 ? `${LIBELLE_ROLE[affectations[0].role]} · ${affectations[0].boutique.nom}`
     : affectations.length > 1 ? `${affectations.length} boutiques` : LIBELLE_ROLE.employe;
@@ -231,6 +246,7 @@ export function Coquille({ chemin, titre, boutique = null, children }: { chemin:
               <span className="entete-sous">{titre}{boutique ? ` · ${boutique.nom}` : ''}</span>
             </div>
             <div className="entete-actions">
+              <BoutonsZoom />
               <Cloche profilId={profil.id} />
               {boutonTheme}
               <span className="avatar-moi" title={`${profil.nom_complet} · ${role}`} aria-hidden="true">{initiales}</span>
@@ -256,6 +272,18 @@ export function Coquille({ chemin, titre, boutique = null, children }: { chemin:
           </div>}
           {children}
         </main>
+        <nav className="nav-mobile" aria-label="Navigation rapide" style={teinteModule}>
+          {navMobile.map((e) => (
+            <button key={e.chemin} type="button" className="nav-mobile-lien" aria-current={actif(e.chemin) ? 'page' : undefined} onClick={() => aller(e.chemin)}>
+              <span className="nav-mobile-icone"><Icone nom={e.icone} taille={20} />
+                {nouveaux(e.chemin) > 0 && <span className="pastille-nouveaux" aria-hidden="true">{nouveaux(e.chemin) > 99 ? '99+' : nouveaux(e.chemin)}</span>}</span>
+              <span className="nav-mobile-texte">{e.libelle}</span>
+            </button>
+          ))}
+          <button type="button" className="nav-mobile-lien" onClick={() => setMenu(true)} aria-label="Ouvrir le menu complet">
+            <span className="nav-mobile-icone"><Icone nom="menu" taille={20} /></span><span className="nav-mobile-texte">Menu</span>
+          </button>
+        </nav>
       </div>
 
       {menu && (

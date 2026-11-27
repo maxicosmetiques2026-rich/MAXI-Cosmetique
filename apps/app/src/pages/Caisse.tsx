@@ -10,7 +10,8 @@ import { memeCode } from '../etiquettes';
 import { useReglages } from '../reglages';
 import { avoirsEnAttente, engagementsEnAttente, erreurReseau, garderCopie, lireCopie, mettreEnFile } from '../fileVentes';
 import { useEnseignes } from '../lieux';
-import { bip, ScanCamera, useDouchette } from '../Scanner';
+import { estOuverteMaintenant, lireHoraires } from '../horaires';
+import { bip, codeScanne, ScanCamera, useDouchette } from '../Scanner';
 import { useSession } from '../session';
 import { messageErreur, supabase } from '../supabase';
 import { ChoixClient, lireCopieClients, nomClient, type Client, type Situation } from './Clients';
@@ -61,6 +62,14 @@ export function Caisse({ lieu }: { lieu: Lieu }) {
   const [remise, setRemise] = useState<RemisePanier>({ mode: 'pct', valeur: '' });
   const [client, setClient] = useState('');
   const [fiche, setFiche] = useState<ClientCaisse | null>(null);
+  // Fidélité : points appliqués d'un clic quand la remise atteint le seuil des Paramètres.
+  const [pointsAppliques, setPointsAppliques] = useState(0);
+  const [seuilFidelite, setSeuilFidelite] = useState(100);
+  useEffect(() => {
+    void supabase.from('parametres').select('valeur').eq('cle', 'fidelite_seuil_remise').maybeSingle()
+      .then(({ data }) => { const n = Number(data?.valeur); if (Number.isFinite(n) && n >= 0) setSeuilFidelite(n); });
+  }, []);
+  useEffect(() => { setPointsAppliques(0); }, [fiche?.c.id]);
   const [telephone, setTelephone] = useState('');
   const [recherche, setRecherche] = useState('');
   const [categorie, setCategorie] = useState('');
@@ -74,7 +83,8 @@ export function Caisse({ lieu }: { lieu: Lieu }) {
   const [remiseLigne, setRemiseLigne] = useState<string | null>(null);
   // Prix négocié sur une ligne : il devient une remise ; il peut aussi devenir le prix par défaut du produit.
   const [prixLigne, setPrixLigne] = useState<{ pid: string; valeur: string; defaut: boolean } | null>(null);
-  const peutPrixDefaut = profil?.role === 'super_admin' || profil?.role === 'responsable_enseigne' || affectations.some((a) => a.role === 'gerant' || a.role === 'gestionnaire_stock');
+  // Seule la direction fixe un prix de vente (la gérante applique une remise dans la limite des Paramètres).
+  const peutPrixDefaut = profil?.role === 'super_admin' || profil?.role === 'responsable_enseigne';
   const nbPacks = (articles ?? []).filter((a) => a.est_pack).length;
   // Composition des packs du panier : leurs articles s'affichent sous la ligne.
   const [compositions, setCompositions] = useState<Record<string, { composant_id: string; quantite: number }[]>>({});
@@ -172,7 +182,8 @@ export function Caisse({ lieu }: { lieu: Lieu }) {
     });
   }, []);
   const parCode = useCallback((code: string) => {
-    const a = articles?.find((x) => memeCode(code.trim(), x.code_barres));
+    code = codeScanne(code);
+    const a = articles?.find((x) => memeCode(code, x.code_barres));
     if (!a) { dire(`Code ${code} inconnu dans cette boutique. Cherchez le produit par son nom.`, true); return; }
     bip(); ajouter(a); dire(`${nomArticle(a)} ajouté.`);
   }, [articles, ajouter]);
@@ -184,7 +195,7 @@ export function Caisse({ lieu }: { lieu: Lieu }) {
     if (qte > x.stock) { dire(`Il n’en reste que ${x.stock} en stock.`, true); return [x]; }
     return [{ ...x, qte, remise: Math.min(x.remise, x.prix * qte) }];
   }));
-  const vider = () => { setPanier([]); setRemise({ mode: 'pct', valeur: '' }); setClient(''); setTelephone(''); setFiche(null); };
+  const vider = () => { setPanier([]); setRemise({ mode: 'pct', valeur: '' }); setClient(''); setTelephone(''); setFiche(null); setPointsAppliques(0); };
 
   const sousTotal = panier.reduce((s, l) => s + l.prix * l.qte, 0);
   const remisesLignes = panier.reduce((s, l) => s + l.remise, 0);
@@ -208,7 +219,7 @@ export function Caisse({ lieu }: { lieu: Lieu }) {
     e.preventDefault();
     const q = recherche.trim();
     if (!q) return;
-    const exact = articles?.find((a) => memeCode(q, a.code_barres));
+    const exact = articles?.find((a) => memeCode(codeScanne(q), a.code_barres));
     if (exact) { parCode(q); setRecherche(''); return; }
     if (visibles.length === 1) { ajouter(visibles[0]); setRecherche(''); return; }
     dire(visibles.length ? 'Plusieurs produits correspondent : touchez le bon.' : 'Aucun produit ne correspond.', !visibles.length);
@@ -257,6 +268,8 @@ export function Caisse({ lieu }: { lieu: Lieu }) {
 
   return (
     <div className="caisse">
+      {/* Rappel de clôture : l'heure de fermeture en permanence, une alerte 15 minutes avant. */}
+      <RappelCloture lieu={lieu} peutCloturer={gerante} cloturer={() => setFenetre('cloture')} />
       {/* Bandeau : état de la caisse en un coup d'œil */}
       <section className="caisse-bandeau verre" aria-label="État de la caisse">
         <div className="caisse-etat">
@@ -414,6 +427,26 @@ export function Caisse({ lieu }: { lieu: Lieu }) {
                   <button type="button" className="outil-rond" title="Retirer le client" aria-label="Retirer le client" onClick={() => setFiche(null)}><Icone nom="fermer" taille={16} /></button>
                 </div>
               ) : <ChoixClient choisi={null} lieuCopie={lieu.id} choisir={(c, si) => { if (c) setFiche({ c, s: si }); }} />}
+              {fiche?.s && (() => {
+                const vp = fiche.s.valeur_point || 0;
+                const valeur = (fiche.s.points ?? 0) * vp;
+                if (!vp || valeur < Math.max(1, seuilFidelite)) return null;
+                const applique = pointsAppliques > 0;
+                return (
+                  <div className={'fidelite-caisse' + (applique ? ' appliquee' : '')} role="status">
+                    <span className="fidelite-caisse-icone"><Icone nom={applique ? 'pointage' : 'tendance'} taille={18} /></span>
+                    <span className="fidelite-caisse-texte">
+                      <strong>{applique ? `Remise fidélité appliquée : −${fcfa(pointsAppliques * vp)} F` : `${nomClient(fiche.c)} a ${fcfa(valeur)} F de remise fidélité`}</strong>
+                      <small>{fiche.s.nb_achats} passage{fiche.s.nb_achats > 1 ? 's' : ''} · {fiche.s.points} point{fiche.s.points > 1 ? 's' : ''}</small>
+                    </span>
+                    {applique
+                      ? <button type="button" className="bouton bouton-petit" onClick={() => setPointsAppliques(0)}>Retirer</button>
+                      : <button type="button" className="bouton bouton-petit bouton-principal" disabled={!panier.length}
+                          title={panier.length ? undefined : 'Ajoutez d’abord des articles'}
+                          onClick={() => setPointsAppliques(Math.min(fiche.s!.points, Math.floor(total / vp)))}>Appliquer</button>}
+                  </div>
+                );
+              })()}
             </div>
             <div className="caisse-remise">
               <span className="petit">Remise sur le panier</span>
@@ -429,14 +462,15 @@ export function Caisse({ lieu }: { lieu: Lieu }) {
             <dl className="caisse-totaux">
               <div><dt>Sous-total</dt><dd>{fcfa(sousTotal)} F</dd></div>
               {remisesLignes + remisePanier > 0 && <div><dt>Remises</dt><dd>-{fcfa(remisesLignes + remisePanier)} F</dd></div>}
-              <div className="caisse-total"><dt>Total</dt><dd>{fcfa(total)} <small>FCFA</small></dd></div>
+              {pointsAppliques > 0 && fiche?.s && <div className="caisse-ligne-fidelite"><dt>Fidélité ({pointsAppliques} pt{pointsAppliques > 1 ? 's' : ''})</dt><dd>-{fcfa(pointsAppliques * fiche.s.valeur_point)} F</dd></div>}
+              <div className="caisse-total"><dt>Total</dt><dd>{fcfa(Math.max(0, total - (fiche?.s ? pointsAppliques * fiche.s.valeur_point : 0)))} <small>FCFA</small></dd></div>
             </dl>
             <div className="caisse-actions">
               <button type="button" className="outil-rond" title="Vider le panier" aria-label="Vider le panier" disabled={!panier.length}
                 onClick={() => { if (confirm('Vider le panier ?')) vider(); }}><Icone nom="corbeille" taille={18} /></button>
               <button type="button" className="bouton" disabled={!panier.length} onClick={mettreEnAttente}><Icone nom="historique" taille={18} /> Attente</button>
               <button type="button" className="bouton bouton-principal caisse-encaisser" disabled={!panier.length} onClick={() => setFenetre('paiement')}>
-                Encaisser {fcfa(total)} F
+                Encaisser {fcfa(Math.max(0, total - (fiche?.s ? pointsAppliques * fiche.s.valeur_point : 0)))} F
               </button>
             </div>
           </div>
@@ -446,13 +480,13 @@ export function Caisse({ lieu }: { lieu: Lieu }) {
       {/* Raccourci collant sur téléphone */}
       {panier.length > 0 && fenetre === null && (
         <button type="button" className="caisse-barre-mobile" onClick={() => setFenetre('paiement')}>
-          <span>{unites} article{unites > 1 ? 's' : ''}</span><strong>Encaisser {fcfa(total)} F</strong>
+          <span>{unites} article{unites > 1 ? 's' : ''}</span><strong>Encaisser {fcfa(Math.max(0, total - (fiche?.s ? pointsAppliques * fiche.s.valeur_point : 0)))} F</strong>
         </button>
       )}
 
       {fenetre === 'scan' && <ScanCamera surCode={parCode} fermer={() => { setFenetre(null); champRecherche.current?.focus(); }} />}
       {fenetre === 'paiement' && (
-        <Paiement lieu={lieu} total={total} panier={panier} remisePanier={remisePanier} client={client} telephone={telephone} fiche={fiche}
+        <Paiement lieu={lieu} total={total} panier={panier} remisePanier={remisePanier} client={client} telephone={telephone} fiche={fiche} pointsInitiaux={pointsAppliques}
           fermer={() => setFenetre(null)} fait={venteFaite} nomEnseigne={nomEnseigne} />
       )}
       {fenetre === 'attente' && (
@@ -514,15 +548,15 @@ function OuvertureCaisse({ lieu, ouverte }: { lieu: Lieu; ouverte: () => Promise
 }
 
 // ---- Paiement ----------------------------------------------------------------------
-function Paiement({ lieu, total: brut, panier, remisePanier, client, telephone, fiche, fermer, fait, nomEnseigne }: {
-  lieu: Lieu; total: number; panier: LignePanier[]; remisePanier: number; client: string; telephone: string; fiche: ClientCaisse | null;
+function Paiement({ lieu, total: brut, panier, remisePanier, client, telephone, fiche, fermer, fait, nomEnseigne, pointsInitiaux = 0 }: {
+  lieu: Lieu; total: number; panier: LignePanier[]; remisePanier: number; client: string; telephone: string; fiche: ClientCaisse | null; pointsInitiaux?: number;
   fermer: () => void; fait: (id: string, local?: DonneesRecu) => Promise<void>; nomEnseigne: string;
 }) {
   const { profil } = useSession();
   const modes = useReglages();
   const horsLigne = !navigator.onLine;
   // Points de fidélité : une remise de plus ; crédit et avoir : deux moyens de paiement de plus.
-  const [pointsS, setPointsS] = useState('');
+  const [pointsS, setPointsS] = useState(pointsInitiaux > 0 ? String(pointsInitiaux) : '');
   const [creditS, setCreditS] = useState('');
   const [avoirNum, setAvoirNum] = useState('');
   const [avoir, setAvoir] = useState<{ id: string; restant: number } | null>(null);
@@ -888,5 +922,54 @@ function ListeClotures({ lieu, gerante, fermer, rouverte }: { lieu: Lieu; gerant
         </div>
       )}
     </Fenetre>
+  );
+}
+
+/** Rappel de clôture en haut de la caisse : heure de fermeture affichée en permanence ;
+ *  15 minutes avant, l'alerte passe au rouge, sonne et s'ouvre une fois par jour. */
+function RappelCloture({ lieu, peutCloturer, cloturer }: { lieu: Lieu; peutCloturer: boolean; cloturer: () => void }) {
+  const h = lireHoraires(lieu.horaires);
+  const [maintenant, setMaintenant] = useState(() => new Date());
+  const [fenetre, setFenetre] = useState(false);
+  useEffect(() => { const t = setInterval(() => setMaintenant(new Date()), 20000); return () => clearInterval(t); }, []);
+  const mn = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5));
+  const t = maintenant.getHours() * 60 + maintenant.getMinutes();
+  let reste: number | null = null;
+  let fermee = false;
+  if (h) {
+    const o = mn(h.ouverture), f = mn(h.fermeture);
+    reste = f - t;
+    if (o > f && t >= o) reste += 1440;               // fermeture après minuit
+    // Fermée parce que l'heure de fermeture est passée (pas le matin avant l'ouverture).
+    fermee = !estOuverteMaintenant(h, maintenant) && (o <= f ? t >= f : t >= f && t < o);
+  }
+  const urgent = !!h && (fermee || (reste !== null && reste <= 15));
+  const cle = `maxi-rappel-cloture-${lieu.id}-${maintenant.toLocaleDateString('en-CA')}`;
+  useEffect(() => {
+    if (!urgent) return;
+    let deja = false;
+    try { deja = !!localStorage.getItem(cle); localStorage.setItem(cle, '1'); } catch { /* */ }
+    if (!deja) { bip(); setFenetre(true); }
+  }, [urgent, cle]);
+  const heureF = h ? h.fermeture.replace(':', ' h ') : '';
+  const texte = !h ? 'Heure de fermeture non réglée : renseignez les horaires de la boutique pour recevoir le rappel de clôture.'
+    : fermee ? `La boutique est fermée (fermeture à ${heureF}) : clôturez la caisse et comptez les espèces.`
+    : urgent ? `Fermeture dans ${Math.max(0, reste ?? 0)} min (à ${heureF}) : clôturez la caisse.`
+    : `Fermeture à ${heureF} · un rappel s’affichera 15 minutes avant pour clôturer la caisse.`;
+  return (
+    <>
+      <section className={'rappel-cloture' + (urgent ? ' rappel-cloture-urgent' : '') + (!h ? ' rappel-cloture-vide' : '')} role={urgent ? 'alert' : 'status'}>
+        <span className="rappel-cloture-icone"><Icone nom={urgent ? 'alerte' : 'cadenas'} taille={18} /></span>
+        <span className="rappel-cloture-texte">{texte}</span>
+        {urgent && peutCloturer && <button className="bouton bouton-petit bouton-principal" onClick={cloturer}><Icone nom="cadenas" taille={16} /> Clôturer</button>}
+      </section>
+      {fenetre && (
+        <Fenetre titre="Clôturez la caisse" sousTitre={texte} icone="cadenas" fermer={() => setFenetre(false)}
+          pied={<><button className="bouton" onClick={() => setFenetre(false)}>Plus tard</button>
+            {peutCloturer && <button className="bouton bouton-principal" onClick={() => { setFenetre(false); cloturer(); }}><Icone nom="cadenas" taille={16} /> Clôturer maintenant</button>}</>}>
+          <p>Avant de partir : comptez les espèces, vérifiez les paiements Mobile Money, puis clôturez la caisse.{!peutCloturer ? ' Prévenez la gérante si vous ne pouvez pas clôturer vous-même.' : ''}</p>
+        </Fenetre>
+      )}
+    </>
   );
 }

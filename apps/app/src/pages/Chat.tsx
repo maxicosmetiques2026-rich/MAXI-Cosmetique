@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Icone } from '../Icone';
 import { cheminBoutique, naviguer } from '../navigation';
 import { useSession } from '../session';
@@ -27,17 +28,13 @@ const GENRE: Record<Conversation['type'], string> = {
   boutique: 'Équipe de la boutique', prive: 'Message privé', groupe: 'Groupe',
 };
 const heure = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-const jour = (iso: string) => {
-  const d = new Date(iso), a = new Date();
-  if (d.toDateString() === a.toDateString()) return heure(iso);
-  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
-};
 
 export function Chat({ boutique }: { boutique?: string }) {
   const { profil } = useSession();
   const [convs, setConvs] = useState<Conversation[] | null>(null);
   // Conversation à ouvrir : « ?c=<id> » (cloche) ou « /messages/<id> » (notification du téléphone).
   const [versBoutique, setVersBoutique] = useState(false);
+  const [vus, setVus] = useState<string[]>([]);
   const [ouverte, setOuverte] = useState<string | null>(() =>
     new URLSearchParams(location.search).get('c') ?? location.pathname.match(/\/messages\/([0-9a-f-]{36})/i)?.[1] ?? null);
   const [nouveau, setNouveau] = useState(false);
@@ -70,9 +67,10 @@ export function Chat({ boutique }: { boutique?: string }) {
     return [...convs].sort((a, b) => rang(a) - rang(b));
   }, [convs, boutique]);
   const courante = convs?.find((c) => c.id === ouverte) ?? null;
+  const volets = triees.filter((c) => ['prive', 'groupe', 'annonces'].includes(c.type) || c.non_lus > 0 || c.urgents > 0 || c.id === ouverte || vus.includes(c.id));
 
   function ouvrir(id: string) {
-    setOuverte(id); setNouveau(false);
+    setOuverte(id); setNouveau(false); setVus((v) => (v.includes(id) ? v : [...v, id]));
     history.replaceState(null, '', (boutique ? cheminBoutique(boutique, '/messages') : '/messages') + '?c=' + id);
   }
   function fermer() {
@@ -83,46 +81,39 @@ export function Chat({ boutique }: { boutique?: string }) {
 
   if (!profil) return null;
   return (
-    <div className={'chat' + (ouverte ? ' chat-conversation-ouverte' : '')}>
-      <section className="chat-liste carte" aria-label="Conversations">
-        <div className="chat-liste-tete">
-          <strong>Conversations</strong>
-          <span className="chat-actions-ecrire">
-            <button className="bouton bouton-principal bouton-petit" onClick={() => setNouveau(true)}>
-              <Icone nom="compte" taille={18} /> Écrire à quelqu’un
-            </button>
-            <button className="bouton bouton-petit" onClick={() => setVersBoutique(true)}>
-              <Icone nom="boutiques" taille={18} /> Écrire à une boutique
-            </button>
-          </span>
-        </div>
-        {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}
-        {!convs && <p className="discret petit" aria-busy="true">Chargement…</p>}
-        <div className="chat-liste-items">
-          {triees.map((c) => (
-            <button key={c.id} className={'chat-item' + (c.id === ouverte ? ' chat-item-actif' : '') + (c.urgents ? ' chat-item-urgent' : '')}
-              aria-current={c.id === ouverte ? 'true' : undefined} onClick={() => ouvrir(c.id)}>
-              <span className="chat-item-icone">
-                {c.type === 'prive' ? (c.nom ?? '?').split(/\s+/).slice(0, 2).map((x) => x[0]?.toUpperCase()).join('') : <Icone nom={ICONE[c.type]} taille={20} />}
-              </span>
-              <span className="chat-item-texte">
-                <span className="chat-item-nom">{c.type === 'general' ? 'Tout le groupe' : c.nom ?? 'Conversation'}</span>
-                <span className="chat-item-apercu">{c.apercu ?? GENRE[c.type]}</span>
-              </span>
-              <span className="chat-item-meta">
-                {c.dernier_message_le && <span className="chat-item-quand">{jour(c.dernier_message_le)}</span>}
-                {c.urgents > 0 ? <span className="pastille-urgent">Urgent</span>
-                  : c.non_lus > 0 && <span className="pastille-non-lus">{c.non_lus > 99 ? '99+' : c.non_lus}</span>}
-              </span>
-            </button>
-          ))}
-        </div>
-      </section>
+    <div className="chat chat-volets-page">
+      {/* Une seule bande en verre : nouveau message, les discussions ouvertes (signal rouge si non lu), puis les destinataires. */}
+      <div className="chat-bande">
+        <button className={'chat-choix' + (!courante ? ' actif' : '')} onClick={() => setOuverte(null)} title="Nouveau message"><Icone nom="crayon" taille={16} /><span className="chat-choix-texte">Nouveau message</span></button>
+        <nav className="chat-volets" aria-label="Discussions">
+          {volets.map((c) => {
+            const nom = c.type === 'general' ? 'Tout le groupe' : c.nom ?? 'Discussion';
+            return (
+              <button key={c.id} className={'chat-volet' + (c.id === courante?.id ? ' actif' : '') + (c.urgents ? ' urgent' : '')}
+                aria-current={c.id === courante?.id ? 'true' : undefined} onClick={() => ouvrir(c.id)} title={`${nom} · ${c.apercu ?? GENRE[c.type]}`}
+                aria-label={`${nom}${c.urgents ? ', message urgent' : c.non_lus ? `, ${c.non_lus} message(s) non lu(s)` : ''}`}>
+                <span className="chat-volet-icone">
+                  {c.type === 'prive' ? (c.nom ?? '?').split(/\s+/).slice(0, 2).map((x) => x[0]?.toUpperCase()).join('') : <Icone nom={ICONE[c.type]} taille={15} />}
+                </span>
+                <span className="chat-volet-nom">{nom}</span>
+                {c.urgents > 0 ? <span className="chat-volet-signal chat-volet-signal-urgent" aria-hidden="true">!</span>
+                  : c.non_lus > 0 && <span className="chat-volet-signal" aria-hidden="true">{c.non_lus > 99 ? '99+' : c.non_lus}</span>}
+              </button>
+            );
+          })}
+        </nav>
+        <span className="chat-choix-groupe" role="group" aria-label="Écrire à">
+          <button className="chat-bouton-rond" onClick={() => setNouveau(true)} title="Écrire à une personne" aria-label="Écrire à une personne"><Icone nom="compte" taille={17} /></button>
+          <button className="chat-bouton-rond" onClick={() => setVersBoutique(true)} title="Écrire à une boutique" aria-label="Écrire à une boutique"><Icone nom="boutiques" taille={17} /></button>
+          <button className="chat-bouton-rond" onClick={() => { const g = convs?.find((c) => c.type === 'general'); if (g) ouvrir(g.id); }} title="Écrire à tout le groupe" aria-label="Écrire à tout le groupe"><Icone nom="equipe" taille={17} /></button>
+        </span>
+      </div>
+      {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}
 
       <section className="chat-fil carte" aria-label="Conversation">
         {courante
           ? <Fil key={courante.id} conv={courante} moi={profil.id} retour={fermer} />
-          : <div className="chat-vide"><Icone nom="messages" taille={32} /><p>Choisissez une conversation, ou écrivez à quelqu’un.</p></div>}
+          : <NouveauMessage convs={convs ?? []} moi={profil.id} envoye={async (id) => { await charger(); ouvrir(id); }} />}
       </section>
 
       {versBoutique && <ChoixBoutique fermer={() => setVersBoutique(false)} choisir={async (id) => {
@@ -243,7 +234,7 @@ function Fil({ conv, moi, retour }: { conv: Conversation; moi: string; retour: (
 }
 
 /** Choisir la personne à qui écrire : son rôle et sa boutique aident à la reconnaître. */
-function Annuaire({ moi, fermer, choisir }: { moi: string; fermer: () => void; choisir: (id: string) => void }) {
+function Annuaire({ moi, fermer, choisir, titre = 'Écrire à quelqu’un', enTete }: { moi: string; fermer: () => void; choisir: (id: string) => void; titre?: string; enTete?: ReactNode }) {
   const [gens, setGens] = useState<Personne[] | null>(null);
   const [recherche, setRecherche] = useState('');
   useEffect(() => {
@@ -265,19 +256,20 @@ function Annuaire({ moi, fermer, choisir }: { moi: string; fermer: () => void; c
   }, [moi]);
   const filtres = (gens ?? []).filter((g) => (g.nom + ' ' + g.detail).toLowerCase().includes(recherche.trim().toLowerCase()));
 
-  return (
+  return createPortal(
     <div className="voile" onClick={fermer}>
-      <div className="feuille annuaire" role="dialog" aria-label="Écrire à quelqu’un" onClick={(e) => e.stopPropagation()}>
+      <div className="feuille annuaire" role="dialog" aria-label={titre} onClick={(e) => e.stopPropagation()}>
         <div className="chat-liste-tete">
-          <strong>Écrire à quelqu’un</strong>
+          <strong>{titre}</strong>
           <button className="bouton-icone" aria-label="Fermer" onClick={fermer}><Icone nom="fermer" taille={20} /></button>
         </div>
         <label className="champ"><span className="sr">Rechercher</span>
-          <input autoFocus value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Nom, boutique, rôle…" />
+          <input autoFocus value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Nom de la personne…" />
         </label>
         <div className="annuaire-liste">
+          {enTete}
           {!gens && <p className="discret petit" aria-busy="true">Chargement…</p>}
-          {gens && !filtres.length && <p className="discret petit">Personne ne correspond.</p>}
+          {gens && !filtres.length && <p className="discret petit">{gens.length ? 'Personne ne correspond.' : 'Aucun autre compte pour l’instant : créez les comptes de l’équipe dans Utilisateurs.'}</p>}
           {filtres.map((g) => (
             <button key={g.id} className="chat-item" onClick={() => choisir(g.id)}>
               <span className="chat-item-icone">{g.nom.split(/\s+/).slice(0, 2).map((x) => x[0]?.toUpperCase()).join('')}</span>
@@ -286,7 +278,8 @@ function Annuaire({ moi, fermer, choisir }: { moi: string; fermer: () => void; c
           ))}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -296,7 +289,7 @@ function ChoixBoutique({ fermer, choisir }: { fermer: () => void; choisir: (id: 
   const [recherche, setRecherche] = useState('');
   useEffect(() => { void supabase.rpc('boutiques_joignables').then(({ data }) => setListe((data ?? []) as NonNullable<typeof liste>)); }, []);
   const filtres = (liste ?? []).filter((b) => [b.nom, b.enseigne, b.ville].join(' ').toLowerCase().includes(recherche.trim().toLowerCase()));
-  return (
+  return createPortal(
     <div className="voile" onClick={fermer}>
       <div className="feuille annuaire" role="dialog" aria-label="Écrire à une boutique" onClick={(e) => e.stopPropagation()}>
         <div className="chat-liste-tete">
@@ -318,6 +311,54 @@ function ChoixBoutique({ fermer, choisir }: { fermer: () => void; choisir: (id: 
           ))}
         </div>
       </div>
+    </div>,
+    document.body,
+  );
+}
+
+/** Nouveau message : on écrit, on dit si c'est urgent, puis « Envoyer » demande à qui :
+ *  tout le groupe ou une personne (pas de boutique ni de magasin dans cette liste). */
+function NouveauMessage({ convs, moi, envoye }: { convs: Conversation[]; moi: string; envoye: (conversation: string) => Promise<void> }) {
+  const [texte, setTexte] = useState('');
+  const [urgent, setUrgent] = useState(false);
+  const [choix, setChoix] = useState(false);
+  const [erreur, setErreur] = useState('');
+  const [envoi, setEnvoi] = useState(false);
+  async function envoyerA(conversation: string) {
+    setEnvoi(true); setErreur('');
+    const { error } = await supabase.from('messages').insert({ id: crypto.randomUUID(), conversation_id: conversation, contenu: texte.trim(), urgent });
+    setEnvoi(false);
+    if (error) return setErreur(messageErreur(error));
+    setTexte(''); setUrgent(false); setChoix(false);
+    await envoye(conversation);
+  }
+  async function aUnePersonne(id: string) {
+    const { data, error } = await supabase.rpc('ouvrir_conversation_privee', { p_autre: id });
+    if (error) return setErreur(messageErreur(error));
+    await envoyerA(data as string);
+  }
+  const general = convs.find((c) => c.type === 'general');
+  return (
+    <div className="nouveau-message">
+      <div className="nouveau-message-tete">
+        <span><strong>Nouveau message</strong><small className="discret">Écrivez, puis choisissez à qui l’envoyer.</small></span></div>
+      <form className={'fil-ecrire nouveau-message-saisie' + (urgent ? ' fil-ecrire-urgent' : '')} onSubmit={(e) => { e.preventDefault(); if (texte.trim()) setChoix(true); }}>
+        <textarea value={texte} onChange={(e) => setTexte(e.target.value)} rows={4} maxLength={4000} autoFocus
+          placeholder={urgent ? 'Message urgent…' : 'Votre message…'} aria-label="Votre message" />
+        <div className="nouveau-message-actions">
+          <button type="button" className={'bouton-urgent' + (urgent ? ' actif' : '')} aria-pressed={urgent} onClick={() => setUrgent((u) => !u)}>
+            <Icone nom="alerte" taille={16} /> {urgent ? 'Urgent' : 'Pas urgent'}
+          </button>
+          <button className="bouton bouton-principal" disabled={!texte.trim() || envoi}><Icone nom="fleche" taille={16} /> Envoyer</button>
+        </div>
+      </form>
+      {erreur && <p className="alerte alerte-erreur">{erreur}</p>}
+      {choix && <Annuaire moi={moi} fermer={() => setChoix(false)} choisir={(id) => void aUnePersonne(id)}
+        titre="Envoyer à…" enTete={general ? (
+          <button className="chat-item chat-item-groupe" onClick={() => void envoyerA(general.id)}>
+            <span className="chat-item-icone"><Icone nom="equipe" taille={20} /></span>
+            <span className="chat-item-texte"><span className="chat-item-nom">Tout le groupe</span><span className="chat-item-apercu">Toute l’équipe reçoit le message</span></span>
+          </button>) : undefined} />}
     </div>
   );
 }

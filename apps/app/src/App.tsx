@@ -29,13 +29,14 @@ import { Clients } from './pages/Clients';
 import { Journal, PagePilotage, Rapports } from './pages/Pilotage';
 import { SiteWeb } from './pages/SiteWeb';
 import { CommandesEnLigne } from './pages/CommandesEnLigne';
-import { DROIT_DU_VOLET, estRetire, useDroitsRetires } from './Robustesse';
+import { DROIT_DU_VOLET, estRetire, useDroitsRetires, useModulesRetires } from './Robustesse';
 
 export function App() {
   const { chargement, session, profil, affectations, roles, refuse, deconnecter } = useSession();
   const chemin = useChemin();
   const lieux = useLieux();
   const retires = useDroitsRetires();
+  const modulesRetires = useModulesRetires();
 
   if (chargement) return <EcranChargement />;
   if (!session) return <Connexion />;
@@ -69,7 +70,7 @@ export function App() {
     if (!lieu) { queueMicrotask(() => naviguer('/')); return <Coquille chemin="/" titre="Accueil"><Accueil vue="accueil" /></Coquille>; }
     const volet = voletsDuLieu(lieu.magasin_general).find((v) => v.chemin === enBoutique.volet);
     const rolesIci = rolesDansBoutique(profil, affectations, lieu.id);
-    if (!volet || !autorise(volet, rolesIci) || (DROIT_DU_VOLET[volet.chemin] && estRetire(retires, DROIT_DU_VOLET[volet.chemin], lieu.id))) {
+    if (!volet || !autorise(volet, rolesIci) || (DROIT_DU_VOLET[volet.chemin] && estRetire(retires, DROIT_DU_VOLET[volet.chemin], lieu.id)) || modulesRetires.has(volet.chemin)) {
       queueMicrotask(() => naviguer(cheminBoutique(lieu.id)));
       return <Coquille chemin={cheminBoutique(lieu.id)} titre={lieu.magasin_general ? 'Tableau du magasin' : 'Tableau de bord'} boutique={lieu}>
         {lieu.magasin_general ? <TableauMagasin lieu={lieu} /> : <><Accueil vue="tableau" boutique={lieu.id} /><RecapBoutique lieu={lieu} /></>}</Coquille>;
@@ -109,7 +110,7 @@ export function App() {
   // Un écran réservé à un autre rôle ne s'affiche pas, même par l'adresse.
   // (La vraie protection est en base : les règles d'accès refusent les données.)
   const entree = entreeDe(chemin);
-  if (!entree || !autorise(entree, roles)) {
+  if (!entree || !autorise(entree, roles) || modulesRetires.has(entree.chemin)) {
     if (chemin !== '/') queueMicrotask(() => naviguer('/'));
     return <Coquille chemin="/" titre="Accueil"><Modules /></Coquille>;
   }

@@ -3,6 +3,7 @@ import { Icone } from '../Icone';
 import { useLieux } from '../lieux';
 import { TEINTES } from '../Module';
 import { autorise, ENTREES, naviguer } from '../navigation';
+import { useModulesRetires } from '../Robustesse';
 import { supabase } from '../supabase';
 import { useSession } from '../session';
 import { useNonLus } from '../nonLus';
@@ -47,7 +48,8 @@ export function Modules() {
   const pastille = (m: Module) => m.chemin === '/enseignes'
     ? `${boutiques} boutique${boutiques > 1 ? 's' : ''}${magasins ? ` · ${magasins} magasin${magasins > 1 ? 's' : ''}` : ''}`
     : chiffres[m.chemin];
-  const visibles = MODULES.filter((m) => { const e = ENTREES.find((x) => x.chemin === m.chemin); return e && autorise(e, roles); });
+  const modulesRetires = useModulesRetires();
+  const visibles = MODULES.filter((m) => { const e = ENTREES.find((x) => x.chemin === m.chemin); return e && autorise(e, roles) && !modulesRetires.has(m.chemin); });
 
   return (
     <div className="pile accueil-modules">

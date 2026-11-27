@@ -15,6 +15,8 @@ const LIBELLE_REGLAGE: Record<string, { titre: string; aide: string; unite: stri
   remise_max_pct_gerant: { titre: 'Remise maximale d’une gérante', aide: 'En pourcentage du prix, de 0 à 100.', unite: '%', max: 100 },
   remise_max_pct_vendeur: { titre: 'Remise maximale d’un vendeur', aide: 'En pourcentage du prix, de 0 à 100.', unite: '%', max: 100 },
   fidelite_points_par_1000: { titre: 'Points de fidélité gagnés', aide: 'Points accordés au client pour chaque tranche de 1 000 FCFA payés. 0 : pas de points.', unite: 'points', max: 10000 },
+  fidelite_points_par_passage: { titre: 'Points par passage', aide: 'Points gagnés par le client à chaque passage en boutique (chaque vente où il est indiqué). 0 : pas de points.', unite: 'points', max: 10000 },
+  fidelite_seuil_remise: { titre: 'Remise proposée à partir de', aide: 'Dès que les points du client valent ce montant, la caisse affiche sa remise avec le bouton « Appliquer ».', unite: 'FCFA', max: 10000 },
   fidelite_valeur_point: { titre: 'Valeur d’un point', aide: 'Remise en FCFA accordée pour un point utilisé à la caisse.', unite: 'FCFA', max: 10000 },
   credit_delai_jours: { titre: 'Délai de paiement d’un crédit client', aide: 'Échéance d’une vente à crédit, en jours. La gérante peut reporter une échéance, avec un motif.', unite: 'jours', max: 365 },
   fournisseur_delai_jours: { titre: 'Délai de paiement d’une facture fournisseur', aide: 'Échéance proposée pour une facture liée à une fiche fournisseur, en jours.', unite: 'jours', max: 365 },
@@ -25,14 +27,40 @@ const LIBELLE_REGLAGE: Record<string, { titre: string; aide: string; unite: stri
   cloture_ecart_tolere: { titre: 'Écart de caisse toléré', aide: 'En dessous, une clôture avec écart reste une simple information ; au-delà, l’alerte est urgente.', unite: 'FCFA', max: 100000000 },
   deconnexion_inactivite_min: { titre: 'Déconnexion automatique', aide: 'Après ce nombre de minutes sans activité, l’appareil se déconnecte. 0 : jamais.', unite: 'minutes', max: 1440 },
 };
-const ORDRE_REGLAGE = ['seuil_critique_defaut', 'remise_max_pct_gerant', 'remise_max_pct_vendeur', 'fidelite_points_par_1000', 'fidelite_valeur_point', 'marge_minimale_pct', 'alerte_variation_prix_pct', 'credit_delai_jours', 'fournisseur_delai_jours', 'seuil_depense_importante', 'retour_delai_jours', 'cloture_ecart_tolere', 'deconnexion_inactivite_min'];
+/** Les réglages rangés par thème. */
+const GROUPES_REGLAGES: { titre: string; icone: string; aide: string; cles: string[] }[] = [
+  { titre: 'Remises à la caisse', icone: 'caisse', aide: 'La remise la plus forte que la gérante peut accorder sur un article ou un panier.', cles: ['remise_max_pct_gerant'] },
+  { titre: 'Fidélité des clients', icone: 'compte', aide: 'Le client gagne des points à chaque achat, puis les utilise comme remise.', cles: ['fidelite_points_par_passage', 'fidelite_valeur_point', 'fidelite_seuil_remise'] },
+  { titre: 'Prix et marges', icone: 'tendance', aide: 'Protéger les marges et surveiller les changements de prix.', cles: ['marge_minimale_pct', 'alerte_variation_prix_pct'] },
+  { titre: 'Stock', icone: 'stock', aide: 'Quand un produit est considéré comme presque épuisé.', cles: ['seuil_critique_defaut'] },
+  { titre: 'Échéances et retours', icone: 'calendrier', aide: 'Délais de paiement et de retour des articles.', cles: ['credit_delai_jours', 'fournisseur_delai_jours', 'retour_delai_jours'] },
+  { titre: 'Contrôle et sécurité', icone: 'cadenas', aide: 'Alertes d’argent et sécurité des appareils.', cles: ['cloture_ecart_tolere', 'seuil_depense_importante', 'deconnexion_inactivite_min'] },
+];
 
 import { SectionSauvegarde } from '../Robustesse';
 import { RoutesTransfert } from './Transferts';
 import { ReglesNotifications } from './ReglesNotifications';
 import { chargerReglages } from '../reglages';
 
+// Les paramètres, rangés par catégorie : un onglet par sujet.
+const ONGLETS_PARAMETRES = [
+  { id: 'boutiques', libelle: 'Boutiques', icone: 'boutiques' },
+  { id: 'promotions', libelle: 'Promotions', icone: 'tendance' },
+  { id: 'caisse', libelle: 'Caisse et ticket', icone: 'caisse' },
+  { id: 'regles', libelle: 'Remises et règles', icone: 'reglages' },
+  { id: 'notifications', libelle: 'Notifications', icone: 'cloche' },
+  { id: 'transferts', libelle: 'Transferts', icone: 'transferts' },
+  { id: 'sauvegarde', libelle: 'Sauvegarde', icone: 'telecharger' },
+  { id: 'raccourcis', libelle: 'Accès rapides', icone: 'modules' },
+] as const;
+type OngletParametres = (typeof ONGLETS_PARAMETRES)[number]['id'];
+
 export function Parametres() {
+  const [onglet, setOnglet] = useState<OngletParametres>(() => {
+    const o = new URLSearchParams(location.search).get('onglet');
+    return (ONGLETS_PARAMETRES.some((x) => x.id === o) ? o : 'boutiques') as OngletParametres;
+  });
+  const choisir = (o: OngletParametres) => { setOnglet(o); history.replaceState(null, '', '/parametres?onglet=' + o); };
   const [boutiques, setBoutiques] = useState<Boutique[]>([]);
   const [enseignes, setEnseignes] = useState<Enseigne[]>([]);
   const [reglages, setReglages] = useState<Reglage[]>([]);
@@ -87,8 +115,17 @@ export function Parametres() {
 
   return (
     <div className="pile">
+      <nav className="onglets-parametres" role="tablist" aria-label="Catégories de paramètres">
+        {ONGLETS_PARAMETRES.map((o) => (
+          <button key={o.id} type="button" role="tab" aria-selected={onglet === o.id} className="onglet-parametre" onClick={() => choisir(o.id)}>
+            <Icone nom={o.icone} taille={17} /><span>{o.libelle}</span>
+          </button>
+        ))}
+      </nav>
       {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}
 
+      <div className="volet-parametres" key={onglet}>
+      {onglet === 'boutiques' && <>
       <section className="pile-serree">
         <div className="section-tete">
           <h2 className="titre-section">Boutiques</h2>
@@ -153,41 +190,59 @@ export function Parametres() {
         </ul>
       </section>
 
-      {reglages.some((r) => r.cle === 'promo_globale_pct') && (
-        <PromotionGlobale reglages={reglages} apres={(cle, v) => setReglages((l) => l.map((x) => (x.cle === cle ? { ...x, valeur: v } : x)))} />
-      )}
+      </>}
 
-      <TicketEtPaiements reglages={reglages} apres={(cle, v) => setReglages((l) => l.map((x) => (x.cle === cle ? { ...x, valeur: v } : x)))} />
+      {onglet === 'promotions' && <>
+        {reglages.some((r) => r.cle === 'promo_globale_pct')
+          ? <PromotionGlobale reglages={reglages} apres={(cle, v) => setReglages((l) => l.map((x) => (x.cle === cle ? { ...x, valeur: v } : x)))} />
+          : <div className="vide"><p>Aucune promotion générale n’est disponible.</p></div>}
+        <PromotionsCategories />
+      </>}
 
-      <ReglesNotifications lieux={boutiques.map((b) => ({ id: b.id, nom: b.nom }))} />
+      {onglet === 'caisse' && <TicketEtPaiements reglages={reglages} apres={(cle, v) => setReglages((l) => l.map((x) => (x.cle === cle ? { ...x, valeur: v } : x)))} />}
 
-      <section className="pile-serree">
-        <h2 className="titre-section">Réglages du groupe</h2>
-        <ul className="liste">
-          {reglages.filter((r) => !r.cle.startsWith('remise_active_') && r.cle !== 'credit_bloquer_si_echu' && !r.cle.startsWith('promo_globale_')
-              && !r.cle.startsWith('ticket_') && !r.cle.startsWith('paiement_') && r.cle !== 'format_date' && r.cle !== 'cloture_justifier_ecart')
-            .sort((a, b) => ORDRE_REGLAGE.indexOf(a.cle) - ORDRE_REGLAGE.indexOf(b.cle)).map((r) => {
-            // Chaque plafond de remise a son interrupteur « remise_active_<rôle> ».
-            const cleActive = r.cle.replace('remise_max_pct_', 'remise_active_');
-            const active = r.cle.startsWith('remise_max_pct_') ? reglages.find((x) => x.cle === cleActive) : undefined;
-            const maj = (cle: string, v: unknown) => setReglages((l) => l.map((x) => (x.cle === cle ? { ...x, valeur: v } : x)));
-            return <LigneReglage key={r.cle} reglage={r} active={active ? active.valeur !== false : undefined}
-              cleActive={active ? cleActive : undefined} apres={(cle, v) => maj(cle, v)} />;
-          })}
-          {reglages.filter((r) => r.cle === 'credit_bloquer_si_echu').map((r) => (
-            <LigneBascule key={r.cle} cle={r.cle} actif={r.valeur !== false} titre="Bloquer le crédit d’un client en retard"
-              aide="Un client qui a un crédit échu ne peut plus acheter à crédit tant qu’il n’a pas réglé ou obtenu un report."
-              apres={(v) => setReglages((l) => l.map((x) => (x.cle === r.cle ? { ...x, valeur: v } : x)))} />
-          ))}
-        </ul>
-        <p className="discret petit">Le seuil critique vaut pour tout produit qui n’a pas son propre seuil dans sa boutique. La caisse applique les plafonds de remise à chaque vente. Chaque changement est inscrit au journal.</p>
-      </section>
+      {onglet === 'notifications' && <ReglesNotifications lieux={boutiques.map((b) => ({ id: b.id, nom: b.nom }))} />}
 
-      <RoutesTransfert />
+      {onglet === 'regles' && (() => {
+        const maj = (cle: string, v: unknown) => setReglages((l) => l.map((x) => (x.cle === cle ? { ...x, valeur: v } : x)));
+        return (
+          <section className="pile-serree reglages-groupes">
+            <h2 className="titre-section">Remises et règles du groupe</h2>
+            <p className="discret petit">Ces règles valent pour toutes les boutiques. Chaque changement est inscrit au journal.</p>
+            {GROUPES_REGLAGES.map((g) => {
+              const lignes = g.cles.map((c) => reglages.find((x) => x.cle === c)).filter(Boolean) as Reglage[];
+              if (!lignes.length) return null;
+              return (
+                <div key={g.titre} className="groupe-reglages">
+                  <div className="groupe-reglages-tete">
+                    <span className="groupe-reglages-icone"><Icone nom={g.icone} taille={20} /></span>
+                    <span><strong>{g.titre}</strong><small className="discret">{g.aide}</small></span>
+                  </div>
+                  <ul className="liste">
+                    {lignes.map((rg) => {
+                      const cleActive = rg.cle.replace('remise_max_pct_', 'remise_active_');
+                      const active = rg.cle.startsWith('remise_max_pct_') ? reglages.find((x) => x.cle === cleActive) : undefined;
+                      return <LigneReglage key={rg.cle} reglage={rg} active={active ? active.valeur !== false : undefined}
+                        cleActive={active ? cleActive : undefined} apres={(cle, v) => maj(cle, v)} />;
+                    })}
+                    {g.titre === 'Échéances et retours' && reglages.filter((x) => x.cle === 'credit_bloquer_si_echu').map((x) => (
+                      <LigneBascule key={x.cle} cle={x.cle} actif={x.valeur !== false} titre="Bloquer le crédit d’un client en retard"
+                        aide="Un client qui a un crédit échu ne peut plus acheter à crédit tant qu’il n’a pas réglé ou obtenu un report."
+                        apres={(v) => maj(x.cle, v)} />
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
+          </section>
+        );
+      })()}
 
-      <SectionSauvegarde />
+      {onglet === 'transferts' && <RoutesTransfert />}
 
-      <section className="pile-serree">
+      {onglet === 'sauvegarde' && <SectionSauvegarde />}
+
+      {onglet === 'raccourcis' && <section className="pile-serree">
         <h2 className="titre-section">Accès rapides</h2>
         <div className="grille-raccourcis">
           {[
@@ -201,7 +256,8 @@ export function Parametres() {
             </button>
           ))}
         </div>
-      </section>
+      </section>}
+      </div>
     </div>
   );
 }
@@ -394,7 +450,7 @@ function TicketEtPaiements({ reglages, apres }: { reglages: Reglage[]; apres: (c
             <select value={String(val('format_date') ?? 'court')} onChange={(e) => void regler('format_date', e.target.value)}>
               <option value="court">26/11/2026 14:05</option><option value="long">26 novembre 2026 à 14:05</option>
             </select></label>
-          <span className="rangee-actions"><button className="bouton bouton-principal" disabled={etat === 'envoi'}>Enregistrer les textes</button></span>
+          <span className="rangee-actions"><button className="bouton bouton-principal" disabled={etat === 'envoi'}><Icone nom="pointage" taille={17} /> Enregistrer</button></span>
         </div>
       </form>
       <ul className="liste">
@@ -464,7 +520,8 @@ function LigneReglage({ reglage, active, cleActive, apres }: {
       <form className="ligne" onSubmit={soumettre}>
         <div className="ligne-principal">
           <span className="ligne-titre">{info.titre}</span>
-          <span className="discret petit">{etat === 'ok' ? 'Enregistré.' : etat && etat !== 'envoi' ? etat : coupee ? 'Désactivée : aucune remise possible en caisse.' : info.aide}</span>
+          <span className="discret petit reglage-aide">{coupee ? 'Désactivée : aucune remise possible en caisse.' : info.aide}</span>
+          {(etat === 'ok' || (etat && etat !== 'envoi')) && <span className={'reglage-etat' + (etat === 'ok' ? ' ok' : '')}>{etat === 'ok' ? '✓ Enregistré' : etat}</span>}
         </div>
         {active !== undefined && (
           <Interrupteur actif={active} oui="Activée" non="Désactivée" occupe={etat === 'envoi'}
@@ -475,7 +532,8 @@ function LigneReglage({ reglage, active, cleActive, apres }: {
             onChange={(e) => { setValeur(e.target.value); setEtat(''); }} aria-label={info.titre} />
           <span aria-hidden="true">{info.unite}</span>
         </label>
-        <button className="bouton bouton-petit" disabled={coupee || !valide || n === initial || etat === 'envoi'}>{etat === 'envoi' ? '…' : 'Enregistrer'}</button>
+        <button className={'bouton bouton-petit bouton-reglage' + (valide && n !== initial ? ' a-enregistrer' : '')} disabled={coupee || !valide || n === initial || etat === 'envoi'}
+          title={n === initial ? 'Modifiez la valeur pour enregistrer' : 'Enregistrer'}><Icone nom="pointage" taille={15} /> {etat === 'envoi' ? '…' : 'Enregistrer'}</button>
       </form>
     </li>
   );
@@ -536,5 +594,122 @@ function LigneHoraires({ boutique, enseigne, enregistrer }: {
         </div>
       </form>
     </li>
+  );
+}
+
+// ---- Réductions par catégorie --------------------------------------------------------------
+interface PromoCategorie { id: string; categorie_id: string; pct: number; debut: string | null; fin: string | null; actif: boolean }
+const dateCourteHeure = (d: string) => new Date(d).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/** Réductions sur une ou plusieurs catégories (une catégorie principale couvre ses sous-catégories). */
+function PromotionsCategories() {
+  const [categories, setCategories] = useState<{ id: string; nom: string; parent_id: string | null }[]>([]);
+  const [promos, setPromos] = useState<PromoCategorie[] | null>(null);
+  const [choisies, setChoisies] = useState<Set<string>>(new Set());
+  const [pct, setPct] = useState('');
+  const [debut, setDebut] = useState('');
+  const [fin, setFin] = useState('');
+  const [erreur, setErreur] = useState('');
+  const [etat, setEtat] = useState('');
+  const [occupe, setOccupe] = useState(false);
+  const charger = useCallback(async () => {
+    const [c, p] = await Promise.all([
+      supabase.from('categories').select('id, nom, parent_id').eq('actif', true).order('ordre'),
+      supabase.from('promotions_categories').select('id, categorie_id, pct, debut, fin, actif').order('cree_le', { ascending: false }),
+    ]);
+    setCategories((c.data ?? []) as typeof categories);
+    setPromos((p.data ?? []) as PromoCategorie[]);
+  }, []);
+  useEffect(() => { void charger(); }, [charger]);
+  const nom = (id: string) => { const c = categories.find((x) => x.id === id); const pa = c?.parent_id ? categories.find((x) => x.id === c.parent_id) : null; return pa ? `${pa.nom} › ${c!.nom}` : c?.nom ?? 'Catégorie'; };
+  const principales = categories.filter((c) => !c.parent_id);
+  const basculer = (id: string) => setChoisies((s0) => { const n = new Set(s0); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const statut = (x: PromoCategorie) => {
+    const t = Date.now();
+    if (!x.actif) return { libelle: 'Arrêtée', classe: 'etat-ferme' };
+    if (x.debut && new Date(x.debut).getTime() > t) return { libelle: 'Programmée', classe: 'etat-attente' };
+    if (x.fin && new Date(x.fin).getTime() <= t) return { libelle: 'Terminée', classe: 'etat-ferme' };
+    return { libelle: 'En cours', classe: 'etat-ouvert' };
+  };
+  async function ajouter(e: FormEvent) {
+    e.preventDefault(); setErreur(''); setEtat('');
+    const n = Math.floor(Number(pct));
+    if (!choisies.size) return setErreur('Choisissez au moins une catégorie.');
+    if (!n || n < 1 || n > 90) return setErreur('La réduction va de 1 à 90 %.');
+    setOccupe(true);
+    for (const id of choisies) {
+      const { error } = await supabase.rpc('enregistrer_promo_categorie', { p_id: null, p_categorie: id, p_pct: n,
+        p_debut: debut ? new Date(debut).toISOString() : null, p_fin: fin ? new Date(fin).toISOString() : null, p_actif: true });
+      if (error) { setOccupe(false); return setErreur(messageErreur(error)); }
+    }
+    setOccupe(false);
+    setEtat(`Réduction de ${n} % ajoutée sur ${choisies.size} catégorie${choisies.size > 1 ? 's' : ''}.`);
+    setChoisies(new Set()); setPct(''); setDebut(''); setFin('');
+    await charger();
+  }
+  async function arreter(x: PromoCategorie) {
+    const { error } = await supabase.rpc('enregistrer_promo_categorie', { p_id: x.id, p_categorie: x.categorie_id, p_pct: x.pct, p_debut: x.debut, p_fin: x.fin, p_actif: !x.actif });
+    if (error) return setErreur(messageErreur(error));
+    await charger();
+  }
+  async function supprimer(x: PromoCategorie) {
+    if (!confirm(`Supprimer la réduction de ${x.pct} % sur « ${nom(x.categorie_id)} » ?`)) return;
+    const { error } = await supabase.rpc('supprimer_promo_categorie', { p_id: x.id });
+    if (error) return setErreur(messageErreur(error));
+    await charger();
+  }
+  return (
+    <section className="pile-serree promos-categories">
+      <h2 className="titre-section">Réductions par catégorie</h2>
+      <p className="discret petit">Choisissez une ou plusieurs catégories et leur réduction : la caisse et le site l’appliquent automatiquement à tous leurs produits.
+        Une catégorie principale couvre ses sous-catégories. Si un produit a plusieurs réductions (générale ou de catégorie), c’est la plus forte qui s’applique, jamais sous le prix minimal.</p>
+      <form className="carte formulaire" onSubmit={ajouter}>
+        <span className="promo-etape"><span>1</span> Catégories concernées {choisies.size > 0 && <small className="discret">· {choisies.size} choisie{choisies.size > 1 ? 's' : ''}</small>}</span>
+        <div className="promo-categories" role="group" aria-label="Catégories">
+          {principales.map((c) => (
+            <div key={c.id} className="promo-groupe">
+              <button type="button" className={'promo-cat promo-cat-principale' + (choisies.has(c.id) ? ' actif' : '')} aria-pressed={choisies.has(c.id)} onClick={() => basculer(c.id)}>
+                <Icone nom={choisies.has(c.id) ? 'pointage' : 'modules'} taille={15} />{c.nom}
+              </button>
+              {categories.filter((x) => x.parent_id === c.id).map((x) => (
+                <button key={x.id} type="button" className={'promo-cat' + (choisies.has(x.id) ? ' actif' : '')} aria-pressed={choisies.has(x.id)} disabled={choisies.has(c.id)}
+                  title={choisies.has(c.id) ? 'Déjà comprise dans la catégorie principale' : undefined} onClick={() => basculer(x.id)}>
+                  {choisies.has(x.id) && <Icone nom="pointage" taille={13} />}{x.nom}
+                </button>
+              ))}
+            </div>
+          ))}
+          {!principales.length && <p className="discret petit">Aucune catégorie : créez-les dans le Stock.</p>}
+        </div>
+        <span className="promo-etape"><span>2</span> Réduction et période</span>
+        <div className="grille-champs">
+          <label className="champ"><span>Réduction (%)</span><input type="number" inputMode="numeric" min={1} max={90} value={pct} onChange={(e) => setPct(e.target.value)} placeholder="ex. 15" /></label>
+          <label className="champ"><span>Début <span className="discret">(facultatif)</span></span><input type="datetime-local" value={debut} onChange={(e) => setDebut(e.target.value)} /></label>
+          <label className="champ"><span>Fin <span className="discret">(facultatif)</span></span><input type="datetime-local" value={fin} min={debut || undefined} onChange={(e) => setFin(e.target.value)} /></label>
+        </div>
+        {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}
+        {etat && <p className="alerte alerte-succes" role="status">{etat}</p>}
+        <div className="rangee-actions"><button className="bouton bouton-principal" disabled={occupe}><Icone nom="ajouter" taille={17} /> {occupe ? 'Enregistrement…' : 'Ajouter la réduction'}</button></div>
+      </form>
+      {promos && promos.length > 0 && (
+        <ul className="promos-liste">
+          {promos.map((x) => {
+            const st = statut(x);
+            return (
+              <li key={x.id} className="promo-ligne">
+                <span className="promo-pct">-{x.pct} %</span>
+                <span className="promo-texte"><strong>{nom(x.categorie_id)}</strong>
+                  <small className="discret">{x.debut ? `du ${dateCourteHeure(x.debut)}` : 'dès maintenant'}{x.fin ? ` au ${dateCourteHeure(x.fin)}` : ', sans fin'}</small></span>
+                <span className={'etat ' + st.classe}>{st.libelle}</span>
+                <button type="button" className="bouton-icone" title={x.actif ? 'Arrêter' : 'Reprendre'} aria-label={x.actif ? 'Arrêter la réduction' : 'Reprendre la réduction'} onClick={() => void arreter(x)}>
+                  <Icone nom={x.actif ? 'fermer' : 'actualiser'} taille={17} /></button>
+                <button type="button" className="bouton-icone bouton-icone-danger" title="Supprimer" aria-label="Supprimer la réduction" onClick={() => void supprimer(x)}><Icone nom="corbeille" taille={17} /></button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {promos && !promos.length && <p className="discret petit">Aucune réduction par catégorie pour l’instant.</p>}
+    </section>
   );
 }

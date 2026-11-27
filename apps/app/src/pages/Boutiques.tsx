@@ -124,11 +124,13 @@ export function Boutiques() {
   return (
     <div className="pile">
       <div className="rangee-actions">
-        <button className="bouton bouton-principal" onClick={() => setFormulaire('boutique')} disabled={!gerables.length}>
-          <Icone nom="ajouter" taille={20} /> Ajouter une boutique
+        <button className="bouton bouton-principal bouton-anime" onClick={() => setFormulaire('boutique')} disabled={!gerables.length}>
+          <span className="bouton-anime-icone"><Icone nom="boutiques" taille={18} /><span className="bouton-anime-plus" aria-hidden="true">+</span></span> Ajouter une boutique
         </button>
         {profil?.role === 'super_admin' && (
-          <button className="bouton" onClick={() => setFormulaire('enseigne')}>Nouvelle enseigne</button>
+          <button className="bouton bouton-anime" onClick={() => setFormulaire('enseigne')}>
+            <span className="bouton-anime-icone"><Icone nom="enseigne" taille={18} /><span className="bouton-anime-plus" aria-hidden="true">+</span></span> Nouvelle enseigne
+          </button>
         )}
       </div>
 

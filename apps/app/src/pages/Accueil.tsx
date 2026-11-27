@@ -637,7 +637,7 @@ function EnseignesAccueil({ d, directrice, apres }: { d: Donnees; directrice: bo
         <h2 id="titre-enseignes" className="titre-section">Nos enseignes</h2>
         <span className="actions-ligne">
           <span className="puce puce-forte">{boutiques.length} boutique{boutiques.length > 1 ? 's' : ''}</span>
-          {directrice && <button className="bouton bouton-petit" onClick={() => setNouvelle(true)}><Icone nom="ajouter" taille={18} /> Nouvelle enseigne</button>}
+          {directrice && <button className="bouton bouton-petit bouton-anime" onClick={() => setNouvelle(true)}><span className="bouton-anime-icone"><Icone nom="enseigne" taille={16} /><span className="bouton-anime-plus" aria-hidden="true">+</span></span> Nouvelle enseigne</button>}
         </span>
       </div>
       {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}

@@ -12,9 +12,9 @@ const EVENEMENTS: { cle: string; titre: string; aide: string }[] = [
   { cle: 'connexion_inhabituelle', titre: 'Connexion inhabituelle', aide: 'Nouvel appareil pour un compte, ou connexion entre 22 h et 5 h.' },
   { cle: 'rapport_semaine', titre: 'Rapport de la semaine', aide: 'Chaque lundi à 7 h, les chiffres des 7 derniers jours.' },
 ];
+// Les rôles utilisés dans le groupe (la gérante vend elle-même : pas de vendeur, de comptable ni de gestionnaire de stock à part).
 const ROLES: { cle: string; titre: string }[] = [
-  { cle: 'direction', titre: 'Direction' }, { cle: 'gerant', titre: 'Gérante' }, { cle: 'gestionnaire_stock', titre: 'Stock' },
-  { cle: 'comptable', titre: 'Comptable' }, { cle: 'superviseur', titre: 'Superviseur' }, { cle: 'vendeur', titre: 'Vendeur' },
+  { cle: 'direction', titre: 'Direction' }, { cle: 'gerant', titre: 'Gérante' }, { cle: 'superviseur', titre: 'Superviseur' },
 ];
 interface Regle { evenement: string; boutique_id: string | null; roles: string[]; actif: boolean }
 

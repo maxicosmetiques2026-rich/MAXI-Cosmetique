@@ -128,7 +128,17 @@ verifier('modification directe : aucune ligne touchée',
 console.log('\nCatalogue');
 const cat = (await un(U.admin, `select enregistrer_categorie(null, 'Soins visage', null) as id`)).id;
 await refuse('un gérant ne crée pas de catégorie', U.gerantA, `select enregistrer_categorie(null, 'X', null)`);
-const creme = (await un(U.gerantA, `select enregistrer_produit(null, $1, 'Crème hydratante', 'Nivea', '50 ml', null, 2500) as id`, [cat])).id;
+const creme = (await un(U.admin, `select enregistrer_produit(null, $1, 'Crème hydratante', 'Nivea', '50 ml', null, 2500) as id`, [cat])).id;
+{
+  const pg = (await un(U.gerantA, `select enregistrer_produit(null, $1, 'Produit de la gérante', null, null, null, 9999) as id`, [cat])).id;
+  verifier('une gérante crée un produit : son prix attend la direction (0)', Number((await db.query('select prix_vente from produits where id = $1', [pg])).rows[0].prix_vente) === 0);
+  await en(U.gerantA, `select enregistrer_produit($1, $2, 'Produit de la gérante', null, null, null, 5000)`, [pg, cat]);
+  verifier('… et ne le change pas en le modifiant', Number((await db.query('select prix_vente from produits where id = $1', [pg])).rows[0].prix_vente) === 0);
+  await refuse('une gérante ne fixe pas un prix de vente', U.gerantA, 'select definir_prix_vente($1, 5000)', [pg]);
+  await refuse('une gérante ne supprime pas un produit', U.gerantA, 'select retirer_produit($1)', [pg]);
+  await en(U.admin, 'select definir_prix_vente($1, 5000)', [pg]);
+  await en(U.admin, 'select retirer_produit($1)', [pg]);
+}
 const code = (await db.query('select code_barres from produits where id = $1', [creme])).rows[0].code_barres;
 const cle = (c) => { let s = 0; for (let i = 0; i < 12; i++) s += +c[i] * (i % 2 ? 3 : 1); return (10 - (s % 10)) % 10; };
 verifier(`code interne EAN-13 valide (${code})`, /^20\d{11}$/.test(code) && cle(code) === +code[12]);
@@ -183,7 +193,8 @@ console.log('\nPrix par boutique');
 await refuse('un vendeur ne fixe pas les prix', U.vendeurA, `select definir_produit_boutique($1, $2, true, 900)`, [bA, savon]);
 await refuse("un gérant ne fixe pas les prix d'une autre boutique", U.gerantA, `select definir_produit_boutique($1, $2, true, 900)`, [bB, savon]);
 await refuse('une promotion doit être moins chère que le prix normal', U.gerantB, `select definir_produit_boutique($1, $2, true, 900, 950)`, [bB, savon]);
-await en(U.gerantB, `select definir_produit_boutique($1, $2, true, 900, 750, now() - interval '1 hour', now() + interval '1 day', true)`, [bB, savon]);
+await refuse('une gérante ne fixe pas les prix de sa boutique', U.gerantB, `select definir_produit_boutique($1, $2, true, 900)`, [bB, savon]);
+await en(U.admin, `select definir_produit_boutique($1, $2, true, 900, 750, now() - interval '1 hour', now() + interval '1 day', true)`, [bB, savon]);
 verifier('Marché : savon à 900, en promotion à 750', (await un(U2.poly, 'select prix_effectif($1, $2) as p', [bB, savon])).p === 750);
 verifier('Centre-ville : savon au prix du catalogue (1 000)', (await un(U.vendeurA, 'select prix_effectif($1, $2) as p', [bA, savon])).p === 1000);
 const rv = (await un(U2.poly, `select enregistrer_vente($1, $2, $3::jsonb, 0, 1500, 0, null, now()) as r`,
@@ -248,6 +259,9 @@ const t = (await un(U.gerantB, `select demander_transfert($1, $2, $3::jsonb, 'Ru
   [bA, bB, JSON.stringify([{ produit_id: creme, quantite: 4 }])])).id;
 await refuse('on ne demande pas au nom d\'une autre boutique', U.vendeurC, `select demander_transfert($1, $2, $3::jsonb)`,
   [bA, bB, JSON.stringify([{ produit_id: creme, quantite: 1 }])]);
+await refuse('sans autorisation de la direction, la gérante n\'expédie pas', U.gerantA, `select expedier_transfert($1, $2::jsonb)`, [t, JSON.stringify([{ produit_id: creme, quantite: 4 }])]);
+await refuse('une gérante n\'autorise pas un transfert', U.gerantA, 'select valider_transfert($1)', [t]);
+await en(U.admin, 'select valider_transfert($1)', [t]);
 await refuse('la boutique qui demande ne peut pas s\'expédier à elle-même la marchandise', U.gerantB,
   `select expedier_transfert($1, $2::jsonb)`, [t, JSON.stringify([{ produit_id: creme, quantite: 4 }])]);
 await refuse('on n\'expédie pas plus que demandé', U.gerantA, `select expedier_transfert($1, $2::jsonb)`, [t, JSON.stringify([{ produit_id: creme, quantite: 9 }])]);
@@ -486,6 +500,16 @@ console.log('\nSortie de magasin');
     `select sortir_magasin($1, $2, $3::jsonb)`, [mg, bA, JSON.stringify([{ produit_id: savon, quantite: 999999 }])]);
   await refuse("une gérante de boutique ne fait pas de sortie du magasin", U.gerantA,
     `select sortir_magasin($1, $2, $3::jsonb)`, [mg, bA, JSON.stringify([{ produit_id: savon, quantite: 1 }])]);
+  await en(U.admin, `select affecter($1, $2, 'gestionnaire_stock')`, [U2.stock, mg]);
+  const td = (await un(U2.stock, `select sortir_magasin($1, $2, $3::jsonb) as id`, [mg, bA, JSON.stringify([{ produit_id: savon, quantite: 1 }])])).id;
+  verifier('sortie par un responsable du magasin : une demande à autoriser, le stock ne bouge pas',
+    (await db.query('select statut from transferts where id = $1', [td])).rows[0].statut === 'demande');
+  verifier('la direction est prévenue qu’un transfert attend son autorisation',
+    (await en(U.admin, `select titre from notifications where titre = 'Transfert à autoriser'`)).length >= 1);
+  await refuse('le responsable n’expédie pas avant l’autorisation', U2.stock, 'select expedier_transfert($1, null)', [td]);
+  await en(U.admin, 'select valider_transfert($1)', [td]);
+  await en(U2.stock, 'select expedier_transfert($1, null)', [td]);
+  verifier('après autorisation, la sortie part', (await db.query('select statut from transferts where id = $1', [td])).rows[0].statut === 'expedie');
   await refuse('la sortie part d’un magasin, pas d’une boutique', U.admin,
     `select sortir_magasin($1, $2, $3::jsonb)`, [bA, bB, JSON.stringify([{ produit_id: savon, quantite: 1 }])]);
 }
@@ -510,8 +534,9 @@ console.log('\nFiche produit, retrait, recherche dans tous les lieux');
   verifier('recherche : trop courte, rien', (await en(U.vendeurC, `select * from disponibilites('s')`)).length === 0);
   const jetable = (await un(U.admin, `select enregistrer_produit(null, $1, 'Produit à retirer', null, null, null, 500) as id`, [cat2])).id;
   await refuse('un vendeur ne retire pas un produit', U.vendeurC, 'select retirer_produit($1)', [jetable]);
-  await en(U.gerantA, 'select retirer_produit($1)', [jetable]);
-  verifier('une gérante retire un produit du catalogue',
+  await refuse('une gérante ne retire pas un produit', U.gerantA, 'select retirer_produit($1)', [jetable]);
+  await en(U.admin, 'select retirer_produit($1)', [jetable]);
+  verifier('la direction retire un produit du catalogue',
     (await db.query('select actif from produits where id = $1', [jetable])).rows[0].actif === false);
 }
 
@@ -547,6 +572,14 @@ console.log('\nClient sur la vente, détail des arrivages');
     [id, bA, JSON.stringify([{ produit_id: savon, quantite: 1 }]), prix]);
   const v = (await db.query('select client_nom, client_telephone from ventes where id = $1', [id])).rows[0];
   verifier('la vente garde le nom et le téléphone du client', v.client_nom === 'Ama Koffi' && v.client_telephone === '+228 90 11 22 33');
+  const fiche = (await db.query(`select c.nom, c.telephone from ventes v join clients c on c.id = v.client_id where v.id = $1`, [id])).rows[0];
+  verifier('client saisi à la caisse : sa fiche est créée dans le fichier clients', fiche?.nom === 'Ama Koffi' && fiche.telephone === '+228 90 11 22 33');
+  const id2 = uuid();
+  await en(U.gerantA, `select enregistrer_vente($1, $2, $3::jsonb, 0, $4, 0, null, now(), 'Ama K.', '90112233')`,
+    [id2, bA, JSON.stringify([{ produit_id: savon, quantite: 1 }]), prix]);
+  verifier('même numéro : la vente rejoint la fiche existante, sans doublon',
+    (await db.query(`select count(distinct client_id)::int as n from ventes where id in ($1, $2)`, [id, id2])).rows[0].n === 1
+    && (await db.query(`select count(*)::int as n from clients where public.tel_court(telephone) = '90112233'`)).rows[0].n === 1);
   const ref = (await un(U.gerantA, `select receptionner($1, $2::jsonb, 'Arrivage', 'Fournisseur Lomé') as r`,
     [bA, JSON.stringify([{ produit_id: savon, quantite: 3, cout_unitaire: 650, lot: 'L-2026-11', peremption: '2027-12-31' }])])).r;
   const m = (await db.query('select cout_unitaire, provenance, numero_lot from mouvements_stock where reference = $1', [ref])).rows[0];
@@ -869,7 +902,7 @@ console.log('\nClients : fichier, crédit, fidélité, retours et avoirs');
     [JSON.stringify({ id: uuid(), boutique: bA, client_id: cli, lignes: [{ produit_id: gel, quantite: 3 }], credit: 6000 })]);
   const v1 = (await enc(VC, { client_id: cli, lignes: [{ produit_id: gel, quantite: 2 }], credit: 3000, especes: 1000 })).r;
   const s1 = await solde(cli);
-  verifier('vente mixte espèces et crédit : 3 000 dus, 4 points gagnés', s1.solde_credit === 3000 && s1.points === 4 && v1.points_gagnes === 4);
+  verifier('vente mixte espèces et crédit : 3 000 dus, 1 point pour ce passage', s1.solde_credit === 3000 && s1.points === 1);
   verifier('la vente porte le nom du client', (await db.query('select client_nom from ventes where id = $1', [v1.id])).rows[0].client_nom === 'Koffi Ama');
   await refuse('nouveau crédit qui dépasserait le plafond refusé', VC, 'select encaisser($1::jsonb)',
     [JSON.stringify({ id: uuid(), boutique: bA, client_id: cli, lignes: [{ produit_id: gel, quantite: 2 }], credit: 4000 })]);
@@ -884,8 +917,8 @@ console.log('\nClients : fichier, crédit, fidélité, retours et avoirs');
   // Fidélité
   await refuse('plus de points que le client n’en a refusé', VC, 'select encaisser($1::jsonb)',
     [JSON.stringify({ id: uuid(), boutique: bA, client_id: cli, lignes: [{ produit_id: gel, quantite: 1 }], points: 50, especes: 1500 })]);
-  const v2 = (await enc(VC, { client_id: cli, lignes: [{ produit_id: gel, quantite: 1 }], points: 4, especes: 1960 })).r;
-  verifier('4 points utilisés valent 40 F de remise, 1 point regagné', v2.total === 1960 && (await solde(cli)).points === 1);
+  const v2 = (await enc(VC, { client_id: cli, lignes: [{ produit_id: gel, quantite: 1 }], points: 1, especes: 1990 })).r;
+  verifier('1 point utilisé vaut 10 F de remise, 1 point regagné par ce passage', v2.total === 1990 && (await solde(cli)).points === 1);
   await refuse('seule la direction ajuste les points à la main', U.gerantA, `select ajuster_points($1, 100, 'Cadeau')`, [cli]);
 
   // Retours
@@ -910,7 +943,7 @@ console.log('\nClients : fichier, crédit, fidélité, retours et avoirs');
   const caisseAvant = (await un(VC, 'select etat_caisse($1) as e', [bA])).e.retraits;
   await un(U.gerantA, 'select enregistrer_retour($1::jsonb) as r',
     [JSON.stringify({ vente: v2.id, motif: 'Allergie', mode: 'especes', lignes: [{ produit_id: gel, quantite: 1, revendable: true }] })]);
-  verifier('remboursement en espèces : sortie de 1 960 F de la caisse', (await un(VC, 'select etat_caisse($1) as e', [bA])).e.retraits === caisseAvant + 1960);
+  verifier('remboursement en espèces : sortie de 1 990 F de la caisse', (await un(VC, 'select etat_caisse($1) as e', [bA])).e.retraits === caisseAvant + 1990);
 
   // Annulation d'une vente à crédit
   const v3 = (await enc(VC, { client_id: cli, lignes: [{ produit_id: gel, quantite: 1 }], credit: 2000 })).r;
@@ -1064,9 +1097,9 @@ console.log('\nTransferts complets : brouillon, validation, préparation, transi
   await en(U.admin, 'select definir_routes($1, $2)', [bA, []]);
 
   await refuse('le gestionnaire de stock ne valide pas la demande', U2.stock, 'select valider_transfert($1)', [t1]);
-  await refuse('quantités changées sans commentaire : refusé', U.gerantA, 'select valider_transfert($1, $2::jsonb)', [t1, JSON.stringify([{ produit_id: huile, quantite: 8 }])]);
-  await refuse('validation au-delà du stock de départ refusée', U.gerantA, 'select valider_transfert($1, $2::jsonb, $3)', [t1, JSON.stringify([{ produit_id: huile, quantite: 999 }]), 'Gros besoin']);
-  await en(U.gerantA, 'select valider_transfert($1, $2::jsonb, $3)', [t1, JSON.stringify([{ produit_id: huile, quantite: 8 }]), 'Il faut en garder ici']);
+  await refuse('quantités changées sans commentaire : refusé', U.admin, 'select valider_transfert($1, $2::jsonb)', [t1, JSON.stringify([{ produit_id: huile, quantite: 8 }])]);
+  await refuse('validation au-delà du stock de départ refusée', U.admin, 'select valider_transfert($1, $2::jsonb, $3)', [t1, JSON.stringify([{ produit_id: huile, quantite: 999 }]), 'Gros besoin']);
+  await en(U.admin, 'select valider_transfert($1, $2::jsonb, $3)', [t1, JSON.stringify([{ produit_id: huile, quantite: 8 }]), 'Il faut en garder ici']);
   verifier('demande validée avec quantité ajustée', (await statut(t1)) === 'valide');
 
   await refuse('on ne prépare pas plus que validé', U2.stock, 'select preparer_transfert($1, $2::jsonb)', [t1, JSON.stringify([{ produit_id: huile, quantite: 9 }])]);
@@ -1096,6 +1129,7 @@ console.log('\nTransferts complets : brouillon, validation, préparation, transi
   await refuse('les étapes ne se modifient pas', U.admin, `update etapes_transfert set observation = 'x' where transfert_id = $1`, [t1]);
 
   const t2 = (await creer(U.gerantB, { lignes: [{ produit_id: huile, quantite: 2 }] })).id;
+  await en(U.admin, 'select valider_transfert($1)', [t2]);
   await en(U.gerantA, 'select expedier_transfert($1, $2::jsonb)', [t2, JSON.stringify([{ produit_id: huile, quantite: 2 }])]);
   const avA2 = await q(bA);
   verifier('surplus reçu : écart', (await un(U.gerantB, 'select receptionner_transfert($1, $2::jsonb) as r', [t2, JSON.stringify([{ produit_id: huile, recue: 3 }])])).r.statut === 'ecart');
@@ -1109,7 +1143,7 @@ console.log('\nTransferts complets : brouillon, validation, préparation, transi
   const rt = (await un(U.gerantA, 'select rapport($1, $2, $3, $4) as r', ['transferts', bA, du, au])).r;
   verifier('rapport des transferts : quantités par étape', rt.length >= 2 && 'expediees' in rt[0] && 'recues' in rt[0]);
   const t3 = (await creer(U.gerantB, { lignes: [{ produit_id: huile, quantite: 1 }] })).id;
-  await en(U.gerantA, 'select expedier_transfert($1, $2::jsonb)', [t3, JSON.stringify([{ produit_id: huile, quantite: 1 }])]);
+  await en(U.admin, 'select expedier_transfert($1, $2::jsonb)', [t3, JSON.stringify([{ produit_id: huile, quantite: 1 }])]);
   await db.query(`update transferts set expedie_le = now() - interval '5 days' where id = $1`, [t3]);
   verifier('transfert en retard : rappel aux responsables', (await db.query('select public.alerter_transferts_retard(3) as n')).rows[0].n > 0);
 }
@@ -1494,9 +1528,9 @@ console.log('\nProduit retiré de la vente, promotion sur tout le magasin');
   verifier('promotion générale de 20 % : 8 000 en caisse', (await prix()) === 8000);
   const v = (await vendre()).r;
   verifier('la vente encaisse le prix promotionnel', Number((await db.query('select prix_unitaire from lignes_vente where vente_id = $1', [v.id])).rows[0].prix_unitaire) === 8000);
-  await en(U.gerantA, `select definir_produit_boutique($1, $2, true, null, 7000)`, [bA, parfum]);
+  await en(U.admin, `select definir_produit_boutique($1, $2, true, null, 7000)`, [bA, parfum]);
   verifier('promotion du produit plus forte (7 000) : c’est elle qui s’applique', (await prix()) === 7000);
-  await en(U.gerantA, `select definir_produit_boutique($1, $2, true, null, null)`, [bA, parfum]);
+  await en(U.admin, `select definir_produit_boutique($1, $2, true, null, null)`, [bA, parfum]);
   await reglage('promo_globale_debut', new Date(Date.now() + 864e5).toISOString());
   verifier('promotion programmée pour demain : pas encore appliquée', (await prix()) === 10000);
   await refuse('fin avant le début refusée', U.admin, 'select modifier_parametre($1, $2::jsonb)', ['promo_globale_fin', JSON.stringify(new Date(Date.now() + 3600e3).toISOString())]);
@@ -1570,15 +1604,13 @@ console.log('\nPrix et protection : prix d’achat confidentiel, minimum, histor
   verifier('sans prix minimal ni marge minimale : aucun minimum', (await db.query('select minimum_vente($1) as m', [serum])).rows[0].m === null);
 
   // Historique et alertes
-  await en(U.gerantA, 'select definir_produit_boutique($1, $2, true, 5000)', [bA, serum]);
+  await en(U.admin, 'select definir_produit_boutique($1, $2, true, 5000)', [bA, serum]);
   const h = await en(U.gerantA, 'select champ, ancien, nouveau, auteur_id, boutique_id from historique_prix where produit_id = $1 order by id', [serum]);
   verifier('historique : prix minimal et prix de la boutique, avec l’auteur', h.some((x) => x.champ === 'prix_minimum' && x.nouveau === 9500)
-    && h.some((x) => x.champ === 'prix_vente' && x.boutique_id === bA && x.nouveau === 5000 && x.auteur_id === U.gerantA));
+    && h.some((x) => x.champ === 'prix_vente' && x.boutique_id === bA && x.nouveau === 5000 && x.auteur_id === U.admin));
   verifier('historique fermé à la vendeuse', (await en(VM, 'select id from historique_prix')).length === 0);
   await refuse('historique inaltérable', U.admin, 'delete from historique_prix where produit_id = $1', [serum]);
-  verifier('alerte : prix de vente sous le coût, à la direction', (await en(U.admin, `select 1 from notifications where titre = 'Prix de vente sous le coût' and corps like 'Sérum%'`)).length >= 1);
-  verifier('alerte : changement de prix important (10 000 → 5 000)', (await en(U.admin, `select 1 from notifications where titre = 'Changement de prix important' and corps like 'Sérum%'`)).length >= 1);
-  await en(U.gerantA, 'select definir_produit_boutique($1, $2, true, null)', [bA, serum]);
+  await en(U.admin, 'select definir_produit_boutique($1, $2, true, null)', [bA, serum]);
 }
 
 console.log('\nÉtiquettes : codes internes sans doublon, impressions');
@@ -1985,7 +2017,7 @@ console.log('\nParamètres généraux : ticket, modes de paiement, retours, clô
   await un(U.gerantA, `select enregistrer_arrivage($1::jsonb) as id`, [JSON.stringify({ id: arr, boutique: bA, fournisseur_nom: 'Grossiste Bè', numero: 'BL-900', colis: 'COLIS-A1\nCOLIS-A2',
     lignes: [{ produit_id: nouveau, quantite: 12 }] })]);
   verifier('les articles scannés sont gardés dans l’arrivage', (await db.query('select jsonb_array_length(lignes) as n from arrivages where id = $1', [arr])).rows[0].n === 1);
-  await un(U.gerantA, 'select definir_prix_vente($1, 1500) as x', [nouveau]);
+  await un(U.admin, 'select definir_prix_vente($1, 1500) as x', [nouveau]);
   await un(U.gerantA, 'select valider_arrivage($1) as r', [arr]);
   verifier('validation : le stock s’ajoute', (await db.query('select quantite from stocks where boutique_id = $1 and produit_id = $2', [bA, nouveau])).rows[0]?.quantite === 12);
   const rec = (await db.query('select colis, numero_document, fournisseur_id from receptions where id = $1', [arr])).rows[0];
@@ -2007,6 +2039,74 @@ console.log('\nParamètres généraux : ticket, modes de paiement, retours, clô
   verifier('… l’équipe de la boutique en fait partie', (await db.query('select 1 from membres where conversation_id = $1 and profil_id = $2', [autre, U.gerantA])).rows.length === 1);
   verifier('… et elle est retrouvée la fois suivante', (await un(U.gerantB, 'select ouvrir_conversation_boutique($1) as id', [bA])).id === autre);
   verifier('la liste des boutiques joignables', (await en(U.gerantB, 'select id from boutiques_joignables()')).some((b) => b.id === bA));
+}
+
+// ---- Paiement d'un arrivage, rappel de clôture ------------------------------
+{
+  console.log('\nPaiement d’un arrivage');
+  const arr = (await un(U.gerantA, `select enregistrer_arrivage($1::jsonb) as id`, [JSON.stringify({ boutique: bA, fournisseur_nom: 'Grossiste Paiement', numero: 'BL-PAY',
+    lignes: [{ produit_id: savon, quantite: 2 }] })])).id;
+  await refuse('payé plus que le total : refusé', U.gerantA, `select valider_arrivage($1, $2::jsonb)`, [arr, JSON.stringify({ total: 1000, paye: 5000 })]);
+  await un(U.gerantA, `select valider_arrivage($1, $2::jsonb) as r`, [arr, JSON.stringify({ total: 10000, paye: 4000, mode: 'especes' })]);
+  const fa = (await db.query(`select f.id, f.montant from factures f join receptions r on r.id = f.reception_id where r.id = $1`, [arr])).rows[0];
+  verifier('arrivage payé en partie : la facture du fournisseur est créée', fa?.montant === '10000' || Number(fa?.montant) === 10000);
+  const dep = (await db.query(`select montant, statut from depenses where facture_id = $1`, [fa.id])).rows;
+  verifier('… le paiement fait à la réception est noté, à confirmer par la direction', dep.length === 1 && Number(dep[0].montant) === 4000 && dep[0].statut === 'en_attente');
+  verifier('… la direction est prévenue du reste à régler',
+    (await en(U.admin, `select corps from notifications where titre = 'Facture fournisseur à régler'`)).some((n) => n.corps.includes('6000')));
+  const arr2 = (await un(U.gerantA, `select enregistrer_arrivage($1::jsonb) as id`, [JSON.stringify({ boutique: bA, fournisseur_nom: 'Grossiste Paiement',
+    lignes: [{ produit_id: savon, quantite: 1 }] })])).id;
+  await un(U.gerantA, `select valider_arrivage($1, $2::jsonb) as r`, [arr2, JSON.stringify({ total: 3000, paye: 0 })]);
+  verifier('arrivage à crédit : facture entière à payer, aucun paiement',
+    (await db.query(`select count(d.id)::int as n from factures f left join depenses d on d.facture_id = f.id where f.reception_id = $1`, [arr2])).rows[0].n === 0);
+
+  console.log('\nRappel de clôture de la caisse');
+  const hh = (d) => d.toISOString().slice(11, 16);
+  await db.query(`update boutiques set horaires = $2 where id = $1`, [bA, `${hh(new Date(Date.now() - 3600000))}-${hh(new Date(Date.now() + 10 * 60000))}`]);
+  if (!(await db.query(`select 1 from sessions_caisse where boutique_id = $1 and statut = 'ouverte'`, [bA])).rows.length) {
+    await db.query(`insert into sessions_caisse (boutique_id, ouverte_par, fond_initial) values ($1, $2, 0)`, [bA, U.gerantA]);
+  }
+  const n1 = (await db.query('select public.rappeler_cloture_caisse(15) as n')).rows[0].n;
+  verifier('15 min avant la fermeture, caisse ouverte : l’équipe est prévenue', n1 > 0
+    && (await en(U.gerantA, `select 1 from notifications where titre = 'Clôturez la caisse'`)).length >= 1);
+  verifier('… une seule fois par jour', (await db.query('select public.rappeler_cloture_caisse(15) as n')).rows[0].n === 0);
+}
+
+// ---- Réductions par catégorie ---------------------------------------------
+{
+  console.log('\nRéductions par catégorie');
+  const parfums = (await un(U.admin, `select enregistrer_categorie(null, 'Parfums promo', null) as id`)).id;
+  const femme = (await un(U.admin, `select enregistrer_categorie(null, 'Parfums femme promo', $1) as id`, [parfums])).id;
+  const autre = (await un(U.admin, `select enregistrer_categorie(null, 'Autre rayon promo', null) as id`)).id;
+  const p1 = (await un(U.admin, `select enregistrer_produit(null, $1, 'Eau de parfum test', null, null, null, 10000) as id`, [femme])).id;
+  const p2 = (await un(U.admin, `select enregistrer_produit(null, $1, 'Savon hors promo', null, null, null, 10000) as id`, [autre])).id;
+  const prix = async (pid) => (await db.query('select public.prix_effectif($1, $2) as p', [bA, pid])).rows[0].p;
+  await refuse('une gérante ne fixe pas de réduction de catégorie', U.gerantA, 'select enregistrer_promo_categorie(null, $1, 20)', [parfums]);
+  await refuse('réduction au-delà de 90 % refusée', U.admin, 'select enregistrer_promo_categorie(null, $1, 95)', [parfums]);
+  const pc = (await un(U.admin, 'select enregistrer_promo_categorie(null, $1, 20) as id', [parfums])).id;
+  verifier('réduction de 20 % sur « Parfums » : appliquée à sa sous-catégorie (10 000 → 8 000)', (await prix(p1)) === 8000);
+  verifier('… sans toucher les autres catégories', (await prix(p2)) === 10000);
+  await un(U.admin, 'select enregistrer_promo_categorie(null, $1, 30) as id', [femme]);
+  verifier('deux réductions : la plus forte s’applique (30 %)', (await prix(p1)) === 7000);
+  await un(U.admin, `select enregistrer_promo_categorie(null, $1, 50, now() + interval '1 day', null) as id`, [autre]);
+  verifier('réduction programmée pour demain : pas encore appliquée', (await prix(p2)) === 10000);
+  await un(U.admin, 'select supprimer_promo_categorie($1) as x', [pc]);
+  verifier('réduction supprimée : on revient à l’autre (30 %)', (await prix(p1)) === 7000);
+}
+
+// ---- Fidélité au passage --------------------------------------------------
+{
+  console.log('\nFidélité au passage');
+  const cl = (await un(U.admin, `select enregistrer_client(null, 'Passage', 'Ama', '+228 93 11 00 22') as id`)).id;
+  const prixS = (await un(U.gerantA, 'select prix_effectif($1, $2) as p', [bA, savon])).p;
+  const ids = [];
+  for (let i = 0; i < 3; i++) {
+    const id = uuid(); ids.push(id);
+    await un(U.gerantA, `select encaisser($1::jsonb) as r`, [JSON.stringify({ id, boutique: bA, client_id: cl, lignes: [{ produit_id: savon, quantite: 1 }], especes: prixS })]);
+  }
+  verifier('3 passages en boutique : 3 points', (await db.query('select public.solde_points($1) as p', [cl])).rows[0].p === 3);
+  await un(U.gerantA, `select annuler_vente($1, 'Erreur de saisie') as x`, [ids[2]]);
+  verifier('vente annulée : le point de ce passage est retiré', (await db.query('select public.solde_points($1) as p', [cl])).rows[0].p === 2);
 }
 
 console.log(`\n${ok} réussis, ${ko} échoués`);

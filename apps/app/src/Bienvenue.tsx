@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { salutation } from './Marque';
+import { SceneAccueil } from './SceneAccueil';
 import { supabase } from './supabase';
 
 // Bandeau de bienvenue de l'accueil : une main qui salue, le prénom, un mot du moment,
@@ -27,7 +28,7 @@ export function BandeauBienvenue({ nom }: { nom: string }) {
           <p className="bienvenue-message">{s.message}</p>
         </div>
       </div>
-      <div className="bienvenue-scene" aria-hidden="true"><SceneBoutique ouvert={ouvert} /></div>
+      <div className="bienvenue-scene" aria-hidden="true"><SceneAccueil /></div>
       <span className="sr" role="status">{ouvert ? `${caisses ?? ''} caisse(s) ouverte(s)` : 'Toutes les caisses sont clôturées : boutiques fermées'}</span>
     </section>
   );
@@ -60,7 +61,7 @@ function Client({ corps, tete = '#3a2b1c', sac }: { corps: string; tete?: string
 }
 
 /** Façade de la boutique MAXI Cosmétiques et ses clients qui entrent et sortent. */
-function SceneBoutique({ ouvert = true }: { ouvert?: boolean }) {
+export function SceneBoutique({ ouvert = true }: { ouvert?: boolean }) {
   return (
     <svg viewBox="0 0 380 150" width="380" height="150" role="presentation">
       <defs>
@@ -111,8 +112,14 @@ function SceneBoutique({ ouvert = true }: { ouvert?: boolean }) {
         <path className="sc-porte" d="M282 70h22v66h-22z" fill="url(#sc-vitre)" stroke="#f1d3b8" />
         {!ouvert && <path d="M282 70h60v66h-60z" fill="#efe4da" stroke="#e2c8b0" />}
         {!ouvert && <path d="M312 70v66M282 103h60" stroke="#e2c8b0" strokeWidth="1.2" />}
-        <rect x="303" y="77" width="40" height="11" rx="5.5" fill={ouvert ? '#fff7ef' : '#a3261b'} opacity={ouvert ? 0 : 1} />
-        <text x="323" y="85" textAnchor="middle" fontSize="7.5" fontWeight="700" fill={ouvert ? '#d9661a' : '#fff'} fontFamily="inherit">{ouvert ? 'OUVERT' : 'FERMÉ'}</text>
+        {/* Sur la porte : « Bienvenue », puis une petite plaque accrochée, OUVERT ou FERMÉ */}
+        <text x="323" y="82" textAnchor="middle" fontSize="6.6" fontWeight="700" fontStyle="italic" fill="#c2560f" fontFamily="inherit">Bienvenue</text>
+        <g className="sc-plaque">
+          <path d="M316 94l7 -6 7 6" fill="none" stroke="#8a5a36" strokeWidth=".8" />
+          <circle cx="323" cy="87.6" r="1.2" fill="#8a5a36" />
+          <rect x="311.5" y="93.5" width="23" height="8.5" rx="2" fill={ouvert ? '#fff' : '#a3261b'} stroke={ouvert ? '#d9661a' : '#7a1a12'} strokeWidth=".8" />
+          <text x="323" y="99.6" textAnchor="middle" fontSize="4.6" fontWeight="800" letterSpacing=".3" fill={ouvert ? '#c2560f' : '#fff'} fontFamily="inherit">{ouvert ? 'OUVERT' : 'FERMÉ'}</text>
+        </g>
 
         {ouvert && <>
         {/* Clients qui entrent */}

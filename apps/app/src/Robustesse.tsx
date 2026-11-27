@@ -40,7 +40,22 @@ export const DROITS: { cle: string; titre: string; aide: string }[] = [
 // ---- Mes droits retirés ---------------------------------------------------------------
 // L'ensemble contient « droit » (retiré partout) et « droit@lieu » (retiré dans ce lieu).
 let cacheDroits: { compte: string; promesse: Promise<Set<string>> } | null = null;
-export function oublierDroits() { cacheDroits = null; }
+export function oublierDroits() { cacheDroits = null; cacheModules = null; }
+// ---- Mes modules retirés (par la Directrice, compte par compte) -----------------------------
+let cacheModules: { compte: string; promesse: Promise<Set<string>> } | null = null;
+export function useModulesRetires() {
+  const { profil } = useSession();
+  const [retires, setRetires] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (!profil) return;
+    if (cacheModules?.compte !== profil.id) {
+      cacheModules = { compte: profil.id, promesse: Promise.resolve(supabase.from('modules_retires').select('module').eq('profil_id', profil.id))
+        .then(({ data }) => new Set(((data ?? []) as { module: string }[]).map((x) => x.module))) };
+    }
+    void cacheModules.promesse.then(setRetires);
+  }, [profil]);
+  return retires;
+}
 const lireRetraits = (data: unknown) => new Set(((data ?? []) as { droit: string; boutique_id: string | null }[])
   .map((x) => (x.boutique_id ? `${x.droit}@${x.boutique_id}` : x.droit)));
 export function useDroitsRetires() {
@@ -284,11 +299,20 @@ export function SectionSauvegarde() {
     <section className="pile-serree">
       <h2 className="titre-section">Sauvegarde et restauration</h2>
       <p className="discret petit">Une copie complète est faite chaque nuit à 2 h ; les 7 dernières sont gardées. Chaque fichier porte une empreinte : un fichier modifié ou abîmé est refusé à la restauration. Une restauration n’écrase jamais rien : elle remet seulement ce qui manque.</p>
-      <div className="rangee-actions">
-        <button className="bouton bouton-principal" onClick={() => void exporter()}><Icone nom="sortie" taille={18} /> Télécharger une sauvegarde</button>
-        <button className="bouton" onClick={() => void maintenant()}><Icone nom="actualiser" taille={18} /> Copie dans la base maintenant</button>
-        <label className="bouton"><Icone nom="historique" taille={18} /> Restaurer un fichier…
-          <input type="file" accept="application/json,.json" hidden onChange={(e) => { void choisir(e.target.files?.[0]); e.target.value = ''; }} /></label>
+      <div className="sauvegarde-actions">
+        <button type="button" className="sauvegarde-action sauvegarde-action-principale" onClick={() => void exporter()}>
+          <span className="sauvegarde-action-icone"><Icone nom="telecharger" taille={22} /></span>
+          <span className="sauvegarde-action-texte"><strong>Télécharger une sauvegarde</strong><small>Un fichier sur cet ordinateur, à garder sur une clé USB ou un Drive</small></span>
+        </button>
+        <button type="button" className="sauvegarde-action" onClick={() => void maintenant()}>
+          <span className="sauvegarde-action-icone"><Icone nom="actualiser" taille={22} /></span>
+          <span className="sauvegarde-action-texte"><strong>Copie dans la base maintenant</strong><small>Sans attendre la copie de 2 h, par exemple avant un inventaire</small></span>
+        </button>
+        <label className="sauvegarde-action">
+          <span className="sauvegarde-action-icone"><Icone nom="historique" taille={22} /></span>
+          <span className="sauvegarde-action-texte"><strong>Restaurer un fichier…</strong><small>Remet seulement ce qui manque, n’écrase jamais rien</small></span>
+          <input type="file" accept="application/json,.json" hidden onChange={(e) => { void choisir(e.target.files?.[0]); e.target.value = ''; }} />
+        </label>
       </div>
       {etat && <p className="alerte alerte-succes" role="status">{etat}</p>}
       {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}

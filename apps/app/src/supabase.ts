@@ -22,6 +22,8 @@ export interface Profil {
   nom_complet: string;
   identifiant: string;
   telephone: string | null;
+  email?: string | null;
+  poste?: string | null;
   role: RoleGlobal;
   enseigne_id: string | null;
   actif: boolean;

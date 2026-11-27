@@ -5,7 +5,7 @@ import type { Lieu } from '../lieux';
 import { lireMontant } from '../Module';
 import { pdfTexte, telecharger, type LignePdf } from '../pdf';
 import { FiltrePeriode, periodeMois, type Periode } from '../Periode';
-import { bip, ScanCamera, useDouchette } from '../Scanner';
+import { bip, codeScanne, ScanCamera, useDouchette } from '../Scanner';
 import { messageErreur, supabase } from '../supabase';
 import { useSession } from '../session';
 import { avecCopie, executerOuGarder } from '../fileVentes';
@@ -48,7 +48,7 @@ export function ChampScan({ produits, surProduit, surInconnu, actif = true, plac
   const [erreur, setErreur] = useState('');
   const champ = useRef<HTMLInputElement>(null);
   const parCode = useCallback((code: string) => {
-    const c = code.trim();
+    const c = codeScanne(code);
     const p = produits.find((x) => memeCode(c, x.code_barres) || (x.reference && x.reference.toUpperCase() === c.toUpperCase()));
     if (!p) {
       if (surInconnu && /^[0-9]{8,14}$/.test(c)) { setErreur(''); surInconnu(c); return true; }
@@ -274,12 +274,21 @@ export function FormReception({ lieu, produits: produitsLieu, fermer, apres, arr
   lieu: Lieu; produits: Produit[]; fermer: () => void; apres: () => Promise<void>; arrivage?: Arrivage;
 }) {
   const { fournisseurs } = useFournisseurs();
-  const { profil, affectations } = useSession();
+  const { profil } = useSession();
   // Le coût d'achat ne se saisit que par la directrice et l'assistante.
   const saisitAchat = profil?.role === 'super_admin';
-  const peutPrix = profil?.role === 'super_admin' || profil?.role === 'responsable_enseigne' || affectations.some((a) => a.role === 'gerant' || a.role === 'gestionnaire_stock');
+  // Prix de vente : la direction seulement.
+  const peutPrix = profil?.role === 'super_admin' || profil?.role === 'responsable_enseigne';
   const id = useRef(arrivage?.id ?? crypto.randomUUID());
-  const [etape, setEtape] = useState<'colis' | 'articles'>(arrivage ? 'articles' : 'colis');
+  const [etape, setEtape] = useState<'colis' | 'articles' | 'paiement'>(arrivage ? 'articles' : 'colis');
+  // Paiement au fournisseur : tout, une partie ou rien (à crédit).
+  const [regle, setRegle] = useState<'tout' | 'partie' | 'rien'>('tout');
+  const [montantTotal, setMontantTotal] = useState('');
+  const [montantPaye, setMontantPaye] = useState('');
+  const [modePaiement, setModePaiement] = useState('especes');
+  const [echeance, setEcheance] = useState('');
+  const [comptes, setComptes] = useState<{ id: string; nom: string; type: string; actif: boolean; solde: number }[]>([]);
+  const [compte, setCompte] = useState('');
   const [fournisseurNom, setFournisseurNom] = useState('');
   useEffect(() => {
     if (arrivage?.fournisseur_id && fournisseurs) setFournisseurNom(fournisseurs.find((f) => f.id === arrivage.fournisseur_id)?.nom ?? '');
@@ -321,7 +330,7 @@ export function FormReception({ lieu, produits: produitsLieu, fermer, apres, arr
   // Les articles scannés sont gardés sur le serveur au fil de l'eau : on peut fermer et reprendre plus tard.
   const premier = useRef(true);
   useEffect(() => {
-    if (etape !== 'articles') return;
+    if (etape === 'colis') return;
     if (premier.current) { premier.current = false; return; }
     const t = setTimeout(() => {
       void supabase.rpc('enregistrer_arrivage', { p: { ...entete(), lignes: versServeur(lignes) } })
@@ -338,10 +347,33 @@ export function FormReception({ lieu, produits: produitsLieu, fermer, apres, arr
     setEtape('articles'); setEtat('Arrivage enregistré : scannez les articles maintenant ou plus tard.');
   }
 
-  async function valider() {
+  function versPaiement() {
     setErreur('');
     if (!lignes.length) return setErreur('Scannez ou ajoutez au moins un produit.');
     if (lignes.some((l) => !Number.isInteger(l.quantite) || l.quantite <= 0)) return setErreur('Chaque quantité doit être un nombre entier positif.');
+    if (!montantTotal && saisitAchat && total > 0) setMontantTotal(String(total));
+    if (saisitAchat && !comptes.length) {
+      void supabase.rpc('comptes_soldes').then(({ data }) => {
+        const l = ((data ?? []) as typeof comptes).filter((c) => c.actif);
+        setComptes(l); setCompte((c) => c || l.find((x) => x.type === 'caisse')?.id || l[0]?.id || '');
+      });
+    }
+    setEtape('paiement');
+  }
+
+  async function valider(noterPaiement = true) {
+    setErreur('');
+    if (!lignes.length) return setErreur('Scannez ou ajoutez au moins un produit.');
+    if (lignes.some((l) => !Number.isInteger(l.quantite) || l.quantite <= 0)) return setErreur('Chaque quantité doit être un nombre entier positif.');
+    let paiement: Record<string, unknown> | null = null;
+    if (noterPaiement) {
+      const tot = lireMontant(montantTotal);
+      const paye = regle === 'tout' ? tot : regle === 'rien' ? 0 : lireMontant(montantPaye);
+      if (!fournisseurNom.trim()) return setErreur('Indiquez le fournisseur pour noter le paiement.');
+      if (tot <= 0) return setErreur('Indiquez le montant total de la facture du fournisseur.');
+      if (regle === 'partie' && (paye <= 0 || paye >= tot)) return setErreur('Le montant payé doit être entre 0 et le total.');
+      paiement = { total: tot, paye, mode: modePaiement, echeance: regle === 'tout' ? null : echeance || null, compte: saisitAchat && paye > 0 ? compte || null : null };
+    }
     setEnvoi(true);
     // Prix de vente changés pendant la réception.
     if (peutPrix) {
@@ -363,7 +395,7 @@ export function FormReception({ lieu, produits: produitsLieu, fermer, apres, arr
       return apres();
     }
     if (s.error) { setEnvoi(false); return setErreur(messageErreur(s.error)); }
-    const { error } = await supabase.rpc('valider_arrivage', { p_id: id.current });
+    const { error } = await supabase.rpc('valider_arrivage', { p_id: id.current, p_paiement: paiement });
     setEnvoi(false);
     if (error) return setErreur(messageErreur(error));
     try { localStorage.removeItem(cleCategorie); } catch { /* */ }
@@ -378,7 +410,7 @@ export function FormReception({ lieu, produits: produitsLieu, fermer, apres, arr
 
   const nbColis = colis.split(/\n|,|;/).map((x) => x.trim()).filter(Boolean).length;
   if (etape === 'colis') return (
-    <Fenetre titre="Nouvel arrivage" sousTitre={`${lieu.nom} · étape 1 sur 2 : le colis`} icone="stock" fermer={fermer} large
+    <Fenetre titre="Nouvel arrivage" sousTitre={`${lieu.nom} · étape 1 sur 3 : le colis`} icone="stock" fermer={fermer} large
       pied={<>{erreur && <p className="alerte alerte-erreur fenetre-erreur" role="alert">{erreur}</p>}
         <button type="button" className="bouton" onClick={fermer}>Annuler</button>
         <button type="button" className="bouton bouton-principal" disabled={envoi} onClick={() => void enregistrerColis()}>{envoi ? 'Enregistrement…' : 'Enregistrer et scanner les articles'}</button></>}>
@@ -403,14 +435,65 @@ export function FormReception({ lieu, produits: produitsLieu, fermer, apres, arr
     </Fenetre>
   );
 
+  if (etape === 'paiement') {
+    const tot = lireMontant(montantTotal);
+    const paye = regle === 'tout' ? tot : regle === 'rien' ? 0 : lireMontant(montantPaye);
+    const reste = Math.max(0, tot - paye);
+    return (
+      <Fenetre titre="Arrivage : le paiement" sousTitre={`${lieu.nom} · étape 3 sur 3 · ${unites} unité${unites > 1 ? 's' : ''}${fournisseurNom ? ` · ${fournisseurNom}` : ''}`} icone="argent" fermer={fermer} large
+        pied={<>{erreur && <p className="alerte alerte-erreur fenetre-erreur" role="alert">{erreur}</p>}
+          <button type="button" className="bouton" onClick={() => setEtape('articles')}><Icone nom="retour" taille={16} /> Articles</button>
+          <button type="button" className="bouton" disabled={envoi} onClick={() => void valider(false)} title="Ajouter au stock sans noter de facture">Sans paiement</button>
+          <button type="button" className="bouton bouton-principal" disabled={envoi} onClick={() => void valider(true)}>{envoi ? 'Enregistrement…' : 'Valider : ajouter au stock'}</button></>}>
+        <div className="formulaire operation paiement-arrivage">
+          <label className="champ"><span>Fournisseur</span>
+            <input value={fournisseurNom} onChange={(e) => setFournisseurNom(e.target.value)} list="liste-fournisseurs-p" maxLength={120} placeholder="Nom du fournisseur" />
+            <datalist id="liste-fournisseurs-p">{(fournisseurs ?? []).filter((f) => f.actif).map((f) => <option key={f.id} value={f.nom} />)}</datalist>
+          </label>
+          <div className="paiement-choix" role="radiogroup" aria-label="Ce qui a été payé au fournisseur">
+            {([['tout', 'pointage', 'Tout payé', 'La facture est soldée'], ['partie', 'argent', 'Payé en partie', 'Le reste devient une dette'],
+              ['rien', 'calendrier', 'Rien payé', 'À crédit : tout reste à payer']] as const).map(([v, ic, t, aide]) => (
+              <button key={v} type="button" role="radio" aria-checked={regle === v} className={'paiement-option' + (regle === v ? ' actif' : '')} onClick={() => setRegle(v)}>
+                <span className="paiement-option-icone"><Icone nom={ic} taille={18} /></span><strong>{t}</strong><small>{aide}</small>
+              </button>
+            ))}
+          </div>
+          <div className="grille-champs">
+            <label className="champ"><span>Montant total de la facture (FCFA)</span>
+              <input inputMode="numeric" value={montantTotal} onChange={(e) => setMontantTotal(e.target.value)} placeholder="ex. 250 000" /></label>
+            {regle === 'partie' && <label className="champ"><span>Montant payé maintenant</span>
+              <input inputMode="numeric" value={montantPaye} onChange={(e) => setMontantPaye(e.target.value)} placeholder="ex. 100 000" autoFocus /></label>}
+            {regle !== 'rien' && <label className="champ"><span>Mode de paiement</span>
+              <select value={modePaiement} onChange={(e) => setModePaiement(e.target.value)}>
+                <option value="especes">Espèces</option><option value="mobile">Mobile Money</option><option value="virement">Virement</option><option value="cheque">Chèque</option>
+              </select></label>}
+            {saisitAchat && regle !== 'rien' && !!comptes.length && <label className="champ"><span>Payé depuis</span>
+              <select value={compte} onChange={(e) => setCompte(e.target.value)}>{comptes.map((c) => <option key={c.id} value={c.id}>{c.nom} · {fcfa(c.solde)} F</option>)}</select></label>}
+            {regle !== 'tout' && <label className="champ"><span>Échéance du reste <span className="discret">(par défaut : délai des paramètres)</span></span>
+              <input type="date" value={echeance} min={date} onChange={(e) => setEcheance(e.target.value)} /></label>}
+          </div>
+          {tot > 0 && (
+            <dl className="paiement-resume">
+              <div><dt>Total</dt><dd>{fcfa(tot)} F</dd></div>
+              <div><dt>Payé</dt><dd>{fcfa(paye)} F</dd></div>
+              <div className={reste > 0 ? 'paiement-reste' : 'paiement-solde'}><dt>Reste à payer</dt><dd>{fcfa(reste)} F</dd></div>
+            </dl>
+          )}
+          <p className="discret petit"><Icone nom="facture" taille={14} /> La facture du fournisseur est créée dans E-Dépenses › Factures{reste > 0 ? ' ; le reste à payer y apparaît en dette et la direction est prévenue' : ''}.
+            {!saisitAchat && paye > 0 ? ' Le paiement fait à la réception sera confirmé par la direction.' : ''}</p>
+        </div>
+      </Fenetre>
+    );
+  }
+
   return (
-    <Fenetre titre="Arrivage : articles" sousTitre={`${lieu.nom} · étape 2 sur 2${fournisseurNom ? ` · ${fournisseurNom}` : ''}${numero ? ` · ${numero}` : ''}${nbColis ? ` · ${nbColis} colis` : ''}`} icone="stock" fermer={fermer} large
+    <Fenetre titre="Arrivage : articles" sousTitre={`${lieu.nom} · étape 2 sur 3${fournisseurNom ? ` · ${fournisseurNom}` : ''}${numero ? ` · ${numero}` : ''}${nbColis ? ` · ${nbColis} colis` : ''}`} icone="stock" fermer={fermer} large
       pied={<>{erreur && <p className="alerte alerte-erreur fenetre-erreur" role="alert">{erreur}</p>}
         <span className="discret petit pied-recap">{unites} unité{unites > 1 ? 's' : ''}{saisitAchat ? ` · ${fcfa(total)} FCFA` : ''}{etat ? ` · ${etat}` : ''}</span>
         <button type="button" className="bouton" onClick={() => void abandonner()} title="Supprimer cet arrivage">Abandonner</button>
         <button type="button" className="bouton" onClick={() => setEtape('colis')}>Modifier le colis</button>
         <button type="button" className="bouton" onClick={fermer}>Continuer plus tard</button>
-        <button type="button" className="bouton bouton-principal" disabled={envoi || !lignes.length} onClick={() => void valider()}>{envoi ? 'Enregistrement…' : 'Valider : ajouter au stock'}</button></>}>
+        <button type="button" className="bouton bouton-principal" disabled={envoi || !lignes.length} onClick={versPaiement}>Suivant : le paiement <Icone nom="fleche" taille={16} /></button></>}>
       <div className="formulaire operation">
         {categorieArrivage && <p className="puce puce-categorie-arrivage">Nouveaux produits rangés dans : <strong>{cheminCat(categorieArrivage)}</strong></p>}
         <ChampScan produits={produits} surProduit={ajouter} surInconnu={(c) => setInconnu(c)} boutonAjouter placeholder="Scannez, ou tapez le nom puis « Ajouter »" />

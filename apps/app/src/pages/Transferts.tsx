@@ -34,14 +34,14 @@ interface LigneT {
 interface Etape { id: number; etape: string; par: string | null; le: string; observation: string | null }
 
 export const STATUT: Record<Statut, { libelle: string; classe: string }> = {
-  brouillon: { libelle: 'Brouillon', classe: 'statut-annule' }, demande: { libelle: 'En attente', classe: 'statut-attente' },
-  valide: { libelle: 'Validé', classe: 'statut-attente' }, prepare: { libelle: 'Préparé', classe: 'statut-attente' },
+  brouillon: { libelle: 'Brouillon', classe: 'statut-annule' }, demande: { libelle: 'À autoriser', classe: 'statut-attente' },
+  valide: { libelle: 'Autorisé', classe: 'statut-attente' }, prepare: { libelle: 'Préparé', classe: 'statut-attente' },
   expedie: { libelle: 'En transit', classe: 'statut-route' }, partiel: { libelle: 'Reçu en partie', classe: 'statut-route' },
   ecart: { libelle: 'Écart à régler', classe: 'statut-ecart' }, recu: { libelle: 'Reçu', classe: 'statut-recu' },
   refuse: { libelle: 'Refusé', classe: 'statut-refuse' }, annule: { libelle: 'Annulé', classe: 'statut-annule' },
 };
 const ETAPES: Record<string, string> = {
-  brouillon: 'Brouillon enregistré', demande: 'Demande envoyée', validation: 'Validation', refus: 'Refus', annulation: 'Annulation',
+  brouillon: 'Brouillon enregistré', demande: 'Demande envoyée', validation: 'Autorisation', refus: 'Refus', annulation: 'Annulation',
   preparation: 'Préparation', expedition: 'Expédition', reception_partielle: 'Réception partielle', reception: 'Réception', regularisation: 'Écarts réglés',
 };
 const MOTIFS = ['Réassort', 'Rupture', 'Équilibrage des stocks', 'Retour au magasin', 'Ouverture d’une boutique', 'Autre'];
@@ -72,7 +72,7 @@ export function Transferts({ lieu }: { lieu?: Lieu }) {
   const [transit, setTransit] = useState<{ transfert_id: string; numero: number; source: string; destination: string; produit: string; quantite: number }[]>([]);
   const [erreur, setErreur] = useState('');
   const [ouvert, setOuvert] = useState<string | null>(() => location.pathname.match(/\/transferts\/([0-9a-f-]{36})/i)?.[1] ?? null);
-  const [nouveau, setNouveau] = useState(false);
+  const [nouveau, setNouveau] = useState(() => new URLSearchParams(location.search).has('nouveau'));
   const [statutF, setStatutF] = useState<'' | Statut | 'actifs'>('');
   const [recherche, setRecherche] = useState('');
   const [departF, setDepartF] = useState('');
@@ -176,13 +176,58 @@ export function Transferts({ lieu }: { lieu?: Lieu }) {
 }
 
 // ---- Nouveau transfert ------------------------------------------------------------------------
+type Genre = 'boutique' | 'magasin';
+type TypeT = 'bb' | 'mb' | 'mm' | 'bm';
+const TYPES: { id: TypeT; depart: Genre; arrivee: Genre; titre: string; aide: string }[] = [
+  { id: 'bb', depart: 'boutique', arrivee: 'boutique', titre: 'Boutique → Boutique', aide: 'D’une boutique à une autre' },
+  { id: 'mb', depart: 'magasin', arrivee: 'boutique', titre: 'Magasin → Boutique', aide: 'Réassort depuis un magasin' },
+  { id: 'mm', depart: 'magasin', arrivee: 'magasin', titre: 'Magasin → Magasin', aide: 'D’un magasin à un autre' },
+  { id: 'bm', depart: 'boutique', arrivee: 'magasin', titre: 'Boutique → Magasin', aide: 'Retour au magasin' },
+];
+const ICONE_GENRE: Record<Genre, 'boutiques' | 'entrepot'> = { boutique: 'boutiques', magasin: 'entrepot' };
+const typeDe = (d: Genre, a: Genre): TypeT => TYPES.find((t) => t.depart === d && t.arrivee === a)!.id;
+
+/** Choix d'un lieu parmi ceux qui existent : des pastilles, la choisie en couleur ; aucune ne disparaît. */
+function ChoixLieu({ titre, genre, lieux, valeur, interdit, refuse, choisir }: {
+  titre: string; genre: Genre; lieux: Lieu[]; valeur: string; interdit?: string; refuse?: (id: string) => boolean; choisir: (id: string) => void;
+}) {
+  const [filtre, setFiltre] = useState('');
+  const f = filtre.trim().toLowerCase();
+  const visibles = lieux.filter((l) => !f || l.nom.toLowerCase().includes(f) || l.code.toLowerCase().includes(f) || l.id === valeur);
+  return (
+    <div className="transfert-lieu">
+      <div className="transfert-lieu-tete">
+        <span className="transfert-lieu-titre"><Icone nom={ICONE_GENRE[genre]} taille={16} /> {titre}</span>
+        {lieux.length > 6 && <input className="transfert-lieu-filtre" value={filtre} onChange={(e) => setFiltre(e.target.value)} placeholder="Chercher…" aria-label={`Chercher ${titre.toLowerCase()}`} />}
+      </div>
+      <div className="transfert-pastilles" role="radiogroup" aria-label={titre}>
+        {visibles.map((l) => {
+          const bloque = l.id === interdit || !!refuse?.(l.id);
+          return (
+            <button key={l.id} type="button" role="radio" aria-checked={l.id === valeur} disabled={bloque}
+              className={'transfert-pastille' + (l.id === valeur ? ' actif' : '')} onClick={() => choisir(l.id === valeur ? '' : l.id)}
+              title={l.id === interdit ? 'Déjà choisi de l’autre côté' : bloque ? 'Transfert non autorisé vers ce lieu' : l.nom}>
+              <Icone nom={l.id === valeur ? 'pointage' : ICONE_GENRE[genre]} taille={14} />
+              <span>{l.nom}</span>
+            </button>
+          );
+        })}
+        {!visibles.length && <span className="discret petit">{lieux.length ? 'Aucun lieu ne correspond.' : `Aucun ${genre} pour l’instant.`}</span>}
+      </div>
+    </div>
+  );
+}
+
 function NouveauTransfert({ lieu, fermer, apres, brouillon }: { lieu?: Lieu; fermer: () => void; apres: (id: string) => Promise<void>; brouillon?: Transfert & { lignesDetail: LigneT[] } }) {
   const lieux = useLieux();
-  const d = useDroitsLieux();
-  const [sens, setSens] = useState<'demander' | 'envoyer'>(brouillon && lieu && brouillon.source_id === lieu.id ? 'envoyer' : 'demander');
-  const [autre, setAutre] = useState(brouillon ? (lieu && brouillon.source_id === lieu.id ? brouillon.destination_id : brouillon.source_id) : '');
-  const [depart, setDepart] = useState(brouillon?.source_id ?? '');
-  const [arrivee, setArrivee] = useState(brouillon?.destination_id ?? '');
+  const direction = useSession().profil?.role === 'super_admin';
+  const genre = (id: string): Genre | null => { const l = lieux?.find((x) => x.id === id); return l ? (l.magasin_general ? 'magasin' : 'boutique') : null; };
+  const [typeChoisi, setTypeChoisi] = useState<TypeT | null>(null);
+  const [depart, setDepart] = useState(brouillon?.source_id ?? (lieu?.magasin_general ? lieu.id : ''));
+  const [arrivee, setArrivee] = useState(brouillon?.destination_id ?? (lieu && !lieu.magasin_general ? lieu.id : ''));
+  const typeParDefaut: TypeT = brouillon && genre(brouillon.source_id) && genre(brouillon.destination_id)
+    ? typeDe(genre(brouillon.source_id)!, genre(brouillon.destination_id)!) : lieu?.magasin_general ? 'mb' : 'bb';
+  const type = TYPES.find((t) => t.id === (typeChoisi ?? typeParDefaut))!;
   const [produits, setProduits] = useState<Produit[]>([]);
   const [stockSrc, setStockSrc] = useState<Record<string, number>>({});
   const [routes, setRoutes] = useState<{ source_id: string; destination_id: string }[]>([]);
@@ -191,8 +236,8 @@ function NouveauTransfert({ lieu, fermer, apres, brouillon }: { lieu?: Lieu; fer
   const [commentaire, setCommentaire] = useState(brouillon?.note ?? '');
   const [erreur, setErreur] = useState('');
   const [envoi, setEnvoi] = useState(false);
-  const source = lieu ? (sens === 'demander' ? autre : lieu.id) : depart;
-  const destination = lieu ? (sens === 'demander' ? lieu.id : autre) : arrivee;
+  const source = depart;
+  const destination = arrivee;
   useEffect(() => {
     void Promise.all([
       supabase.from('produits').select('id, nom, marque, variante, code_barres, prix_vente, categorie_id, reference').eq('actif', true).order('nom').limit(5000),
@@ -206,10 +251,24 @@ function NouveauTransfert({ lieu, fermer, apres, brouillon }: { lieu?: Lieu; fer
       .then(({ data }) => setStockSrc(Object.fromEntries(((data ?? []) as { produit_id: string; quantite: number }[]).map((x) => [x.produit_id, x.quantite]))));
   }, [source]);
   const routeOk = (s: string, t: string) => !routes.some((r) => r.source_id === s) || routes.some((r) => r.source_id === s && r.destination_id === t);
-  const autres = (lieux ?? []).filter((l) => l.id !== lieu?.id && l.actif && (sens === 'demander' ? routeOk(l.id, lieu?.id ?? '') : routeOk(lieu?.id ?? '', l.id)));
+  const duGenre = (g: Genre) => (lieux ?? []).filter((l) => l.actif && (g === 'magasin') === l.magasin_general);
+  function choisirType(t: TypeT) {
+    const k = TYPES.find((x) => x.id === t)!;
+    setTypeChoisi(t);
+    const d = genre(depart) === k.depart ? depart : '';
+    const a = genre(arrivee) === k.arrivee ? arrivee : '';
+    const g = lieu ? (lieu.magasin_general ? 'magasin' : 'boutique') : null;
+    setDepart(d || (!a && lieu && g === k.depart && g !== k.arrivee ? lieu.id : ''));
+    setArrivee(a || (!d && lieu && g === k.arrivee ? lieu.id : ''));
+  }
+  function inverser() {
+    setTypeChoisi(typeDe(type.arrivee, type.depart));
+    setDepart(arrivee); setArrivee(depart);
+  }
   const ajouter = useCallback((p: Produit) => setLignes((ls) => (ls.some((l) => l.pid === p.id) ? ls.map((l) => (l.pid === p.id ? { ...l, qte: l.qte + 1 } : l)) : [...ls, { pid: p.id, qte: 1 }])), []);
   const produit = (id: string) => produits.find((p) => p.id === id);
   const depasse = lignes.filter((l) => l.qte > (stockSrc[l.pid] ?? 0));
+  const unites = lignes.reduce((x, l) => x + (Number.isFinite(l.qte) ? l.qte : 0), 0);
 
   async function enregistrer(enBrouillon: boolean) {
     setErreur('');
@@ -219,53 +278,80 @@ function NouveauTransfert({ lieu, fermer, apres, brouillon }: { lieu?: Lieu; fer
     setEnvoi(true);
     const { data, error } = await supabase.rpc('creer_transfert', { p: { id: brouillon?.id ?? null, source, destination, motif, commentaire, brouillon: enBrouillon,
       lignes: lignes.map((l) => ({ produit_id: l.pid, quantite: l.qte })) } });
+    if (!error && !enBrouillon && direction) {
+      // La direction autorise elle-même son transfert ; si le stock manque, il reste en attente.
+      await supabase.rpc('valider_transfert', { p_transfert: data as string });
+    }
     setEnvoi(false);
     if (error) return setErreur(messageErreur(error));
     await apres(data as string);
   }
   return (
-    <Fenetre titre={brouillon ? `Brouillon n° ${brouillon.numero}` : 'Nouveau transfert'} sousTitre="Scannez ou cherchez les produits ; le stock du lieu de départ s’affiche." icone="transferts" fermer={fermer} large
+    <Fenetre titre={brouillon ? `Brouillon n° ${brouillon.numero}` : 'Nouveau transfert'} sousTitre="Choisissez le type, le trajet, puis scannez les produits." icone="transferts" fermer={fermer} large
       pied={<>{erreur && <p className="alerte alerte-erreur fenetre-erreur" role="alert">{erreur}</p>}
-        <button className="bouton" onClick={fermer}>Annuler</button>
-        <button className="bouton" disabled={envoi} onClick={() => void enregistrer(true)}>Enregistrer en brouillon</button>
-        <button className="bouton bouton-principal" disabled={envoi} onClick={() => void enregistrer(false)}>Envoyer la demande</button></>}>
-      <div className="formulaire operation">
-        {lieu ? (
-          <div className="grille-champs">
-            <div className="segments-mini" role="group" aria-label="Sens du transfert">
-              <button type="button" aria-pressed={sens === 'demander'} onClick={() => setSens('demander')}>Demander à</button>
-              <button type="button" aria-pressed={sens === 'envoyer'} onClick={() => setSens('envoyer')} disabled={!d.stock(lieu.id)}>Envoyer vers</button>
-            </div>
-            <label className="champ"><span>{sens === 'demander' ? 'Lieu qui fournit' : 'Lieu qui reçoit'}</span>
-              <select value={autre} onChange={(e) => setAutre(e.target.value)}><option value="">Choisir…</option>{autres.map((l) => <option key={l.id} value={l.id}>{l.nom}{l.magasin_general ? ' (magasin)' : ''}</option>)}</select></label>
+        <span className="transfert-pied">
+          <button className="bouton" onClick={fermer}><Icone nom="fermer" taille={16} /> Annuler</button>
+          <button className="bouton" disabled={envoi} onClick={() => void enregistrer(true)}><Icone nom="historique" taille={16} /> Brouillon</button>
+          <button className="bouton bouton-principal" disabled={envoi} onClick={() => void enregistrer(false)}>
+            <Icone nom={direction ? 'pointage' : 'cadenas'} taille={16} /> {direction ? 'Envoyer et autoriser' : 'Demander l’autorisation'}</button>
+        </span></>}>
+      <div className="formulaire operation transfert-form">
+        <section className="transfert-etape" aria-label="Type de transfert">
+          <h4 className="transfert-etape-titre"><span>1</span> Type de transfert</h4>
+          <div className="transfert-types" role="radiogroup" aria-label="Type de transfert">
+            {TYPES.map((t) => (
+              <button key={t.id} type="button" role="radio" aria-checked={type.id === t.id} className={'transfert-type' + (type.id === t.id ? ' actif' : '')} onClick={() => choisirType(t.id)}>
+                <span className="transfert-type-icones"><Icone nom={ICONE_GENRE[t.depart]} taille={16} /><Icone nom="fleche" taille={12} /><Icone nom={ICONE_GENRE[t.arrivee]} taille={16} /></span>
+                <strong>{t.titre}</strong><small>{t.aide}</small>
+              </button>
+            ))}
           </div>
-        ) : (
-          <div className="grille-champs">
-            <label className="champ"><span>Départ</span><select value={depart} onChange={(e) => setDepart(e.target.value)}><option value="">Choisir…</option>{(lieux ?? []).map((l) => <option key={l.id} value={l.id}>{l.nom}</option>)}</select></label>
-            <label className="champ"><span>Arrivée</span><select value={arrivee} onChange={(e) => setArrivee(e.target.value)}><option value="">Choisir…</option>{(lieux ?? []).filter((l) => l.id !== depart && routeOk(depart, l.id)).map((l) => <option key={l.id} value={l.id}>{l.nom}</option>)}</select></label>
-          </div>
-        )}
-        <ChampScan produits={produits} surProduit={ajouter} />
-        <section className="tableau-lignes" aria-label="Produits à transférer">
-          {lignes.map((l) => {
-            const p = produit(l.pid); const dispo = stockSrc[l.pid] ?? 0;
-            return (
-              <div key={l.pid} className="ligne-transfert">
-                <span className="pile-serree" style={{ gap: 0, minWidth: 0 }}><strong>{p ? [p.nom, p.variante].filter(Boolean).join(' ') : 'Produit'}</strong>
-                  <small className={dispo < l.qte ? 'rouge' : 'discret'}>{source ? `${dispo} disponible${dispo > 1 ? 's' : ''} au départ` : 'Choisissez le départ'}</small></span>
-                <input type="number" min={1} inputMode="numeric" className="champ-quantite" value={l.qte} aria-label="Quantité"
-                  onChange={(e) => setLignes((ls) => ls.map((x) => (x.pid === l.pid ? { ...x, qte: Math.floor(Number(e.target.value)) } : x)))} />
-                <button type="button" className="bouton-icone bouton-icone-danger" aria-label="Retirer" title="Retirer" onClick={() => setLignes((ls) => ls.filter((x) => x.pid !== l.pid))}><Icone nom="corbeille" taille={18} /></button>
-              </div>
-            );
-          })}
-          {!lignes.length && <p className="discret">Aucun produit : scannez le premier.</p>}
-          {source && depasse.length > 0 && <p className="alerte">{depasse.length} produit(s) dépassent le stock du lieu de départ : la validation sera refusée tant que le stock ne suffit pas.</p>}
         </section>
-        <div className="grille-champs">
-          <label className="champ"><span>Motif</span><select value={motif} onChange={(e) => setMotif(e.target.value)}>{MOTIFS.map((m) => <option key={m}>{m}</option>)}</select></label>
-          <label className="champ"><span>Commentaire</span><input value={commentaire} onChange={(e) => setCommentaire(e.target.value)} maxLength={300} placeholder="ex. Pour le week-end" /></label>
-        </div>
+
+        <section className="transfert-etape" aria-label="Trajet">
+          <h4 className="transfert-etape-titre"><span>2</span> Trajet</h4>
+          <div className="transfert-trajet">
+            <ChoixLieu titre={type.depart === 'magasin' ? 'Magasin de départ' : 'Boutique de départ'} genre={type.depart} lieux={duGenre(type.depart)}
+              valeur={depart} interdit={arrivee} choisir={setDepart} />
+            <button type="button" className="transfert-inverser" onClick={inverser} title="Inverser départ et arrivée" aria-label="Inverser départ et arrivée"><Icone nom="transferts" taille={18} /></button>
+            <ChoixLieu titre={type.arrivee === 'magasin' ? 'Magasin d’arrivée' : 'Boutique d’arrivée'} genre={type.arrivee} lieux={duGenre(type.arrivee)}
+              valeur={arrivee} interdit={depart} refuse={(id) => !!depart && !routeOk(depart, id)} choisir={setArrivee} />
+          </div>
+        </section>
+
+        <section className="transfert-etape" aria-label="Produits à transférer">
+          <h4 className="transfert-etape-titre"><span>3</span> Produits {lignes.length > 0 && <small className="discret">{lignes.length} produit{lignes.length > 1 ? 's' : ''} · {unites} unité{unites > 1 ? 's' : ''}</small>}</h4>
+          <ChampScan produits={produits} surProduit={ajouter} />
+          <div className="tableau-lignes">
+            {lignes.map((l) => {
+              const p = produit(l.pid); const dispo = stockSrc[l.pid] ?? 0;
+              return (
+                <div key={l.pid} className="ligne-transfert">
+                  <span className="pile-serree" style={{ gap: 0, minWidth: 0 }}><strong>{p ? [p.nom, p.variante].filter(Boolean).join(' ') : 'Produit'}</strong>
+                    <small className={dispo < l.qte ? 'rouge' : 'discret'}>{source ? `${dispo} disponible${dispo > 1 ? 's' : ''} au départ` : 'Choisissez le départ'}</small></span>
+                  <input type="number" min={1} inputMode="numeric" className="champ-quantite" value={l.qte} aria-label="Quantité"
+                    onChange={(e) => setLignes((ls) => ls.map((x) => (x.pid === l.pid ? { ...x, qte: Math.floor(Number(e.target.value)) } : x)))} />
+                  <button type="button" className="bouton-icone bouton-icone-danger" aria-label="Retirer" title="Retirer" onClick={() => setLignes((ls) => ls.filter((x) => x.pid !== l.pid))}><Icone nom="corbeille" taille={18} /></button>
+                </div>
+              );
+            })}
+            {!lignes.length && <p className="transfert-vide"><Icone nom="stock" taille={18} /> Aucun produit : scannez le premier.</p>}
+            {source && depasse.length > 0 && <p className="alerte">{depasse.length} produit(s) dépassent le stock du lieu de départ : l’autorisation sera refusée tant que le stock ne suffit pas.</p>}
+          </div>
+        </section>
+
+        <section className="transfert-etape" aria-label="Motif">
+          <h4 className="transfert-etape-titre"><span>4</span> Motif</h4>
+          <div className="grille-champs">
+            <label className="champ"><span>Motif</span><select value={motif} onChange={(e) => setMotif(e.target.value)}>{MOTIFS.map((m) => <option key={m}>{m}</option>)}</select></label>
+            <label className="champ"><span>Commentaire</span><input value={commentaire} onChange={(e) => setCommentaire(e.target.value)} maxLength={300} placeholder="ex. Pour le week-end" /></label>
+          </div>
+        </section>
+
+        <p className="transfert-autorisation"><Icone nom="cadenas" taille={18} />
+          <span>{direction
+            ? 'Vous êtes la direction : votre envoi vaut autorisation, le départ peut préparer et expédier.'
+            : 'Ce transfert part chez la Directrice ou l’Assistante pour autorisation. Il ne se prépare et ne s’expédie qu’une fois autorisé.'}</span></p>
       </div>
     </Fenetre>
   );
@@ -282,6 +368,7 @@ function DetailTransfert({ id, fermer, apres }: { id: string; fermer: () => void
   const [action, setAction] = useState<null | 'valider' | 'refuser' | 'preparer' | 'expedier' | 'recevoir' | 'regulariser' | 'modifier'>(null);
   const [erreur, setErreur] = useState('');
   const nom = (x: string) => lieux?.find((l) => l.id === x)?.nom ?? 'Lieu';
+  const autorise = useSession().profil?.role === 'super_admin';
   const charger = useCallback(async () => {
     const [a, b, c] = await Promise.all([
       supabase.from('transferts').select('*').eq('id', id).maybeSingle(),
@@ -329,10 +416,10 @@ function DetailTransfert({ id, fermer, apres }: { id: string; fermer: () => void
       pied={<>{erreur && <p className="alerte alerte-erreur fenetre-erreur" role="alert">{erreur}</p>}
         <button className="bouton" onClick={bon}><Icone nom="facture" taille={16} /> Bon de transfert</button>
         {s === 'brouillon' && auteur && <><button className="bouton" onClick={() => setAction('modifier')}>Modifier</button><button className="bouton bouton-principal" onClick={() => void simple('soumettre_transfert', { p_transfert: t.id })}>Envoyer la demande</button></>}
-        {s === 'demande' && d.gere(t.source_id) && <button className="bouton bouton-principal" onClick={() => setAction('valider')}>Valider</button>}
+        {s === 'demande' && autorise && <button className="bouton bouton-principal" onClick={() => setAction('valider')}><Icone nom="pointage" taille={16} /> Autoriser</button>}
         {['demande', 'valide', 'prepare'].includes(s) && d.stock(t.source_id) && <button className="bouton" onClick={() => setAction('refuser')}>Refuser</button>}
-        {['demande', 'valide'].includes(s) && d.stock(t.source_id) && <button className="bouton" onClick={() => setAction('preparer')}>Préparer</button>}
-        {['demande', 'valide', 'prepare'].includes(s) && d.stock(t.source_id) && <button className="bouton bouton-principal" onClick={() => setAction('expedier')}>Expédier</button>}
+        {(s === 'valide' || (s === 'demande' && autorise)) && d.stock(t.source_id) && <button className="bouton" onClick={() => setAction('preparer')}>Préparer</button>}
+        {(['valide', 'prepare'].includes(s) || (s === 'demande' && autorise)) && d.stock(t.source_id) && <button className="bouton bouton-principal" onClick={() => setAction('expedier')}>Expédier</button>}
         {['expedie', 'partiel'].includes(s) && d.agit(t.destination_id) && <button className="bouton bouton-principal" onClick={() => setAction('recevoir')}>Réceptionner</button>}
         {(s === 'ecart' || (s === 'partiel' && enEcart)) && (d.gere(t.source_id) || d.gere(t.destination_id)) && <button className="bouton bouton-principal" onClick={() => setAction('regulariser')}>Régler les écarts</button>}
         {['brouillon', 'demande', 'valide', 'prepare'].includes(s) && (auteur || d.gere(t.source_id) || d.gere(t.destination_id)) &&
@@ -340,6 +427,7 @@ function DetailTransfert({ id, fermer, apres }: { id: string; fermer: () => void
       </>}>
       <div className="pile-serree">
         <div className="rangee-actions"><span className={'statut ' + STATUT[s].classe}>{STATUT[s].libelle}</span>
+          {s === 'demande' && <span className="puce puce-alerte"><Icone nom="cadenas" taille={14} /> En attente de l’autorisation de la Directrice ou de l’Assistante</span>}
           {t.transporteur && <span className="puce">Transport : {t.transporteur}</span>}{t.motif_refus && <span className="puce puce-alerte">Refus : {t.motif_refus}</span>}</div>
         {t.note && <p className="discret">{t.note}</p>}
         <div className="table-rapport-zone">
@@ -362,8 +450,8 @@ function DetailTransfert({ id, fermer, apres }: { id: string; fermer: () => void
         </ol>
       </div>
       {action === 'modifier' && <NouveauTransfert lieu={lieux?.find((l) => l.id === t.destination_id || l.id === t.source_id)} brouillon={{ ...t, lignesDetail: lignes }} fermer={() => setAction(null)} apres={fini} />}
-      {action === 'valider' && <FormQuantites titre="Valider la demande" aide="Ajustez si besoin ; un changement demande un commentaire." lignes={lignes}
-        defaut={(l) => l.quantite_demandee} commentaireRequisSiChange bouton="Valider" fermer={() => setAction(null)}
+      {action === 'valider' && <FormQuantites titre="Autoriser le transfert" aide="Ajustez si besoin ; un changement demande un commentaire." lignes={lignes}
+        defaut={(l) => l.quantite_demandee} commentaireRequisSiChange bouton="Autoriser" fermer={() => setAction(null)}
         envoyer={(q, c) => supabase.rpc('valider_transfert', { p_transfert: t.id, p_lignes: q, p_commentaire: c || null })} fait={fini} />}
       {action === 'refuser' && <FormMotif titre="Refuser la demande" bouton="Refuser" fermer={() => setAction(null)} envoyer={(m) => supabase.rpc('refuser_transfert', { p_transfert: t.id, p_motif: m })} fait={fini} />}
       {action === 'preparer' && <FormScan titre="Préparer la marchandise" aide="Scannez chaque article prélevé ; un produit qui n’est pas demandé est signalé." lignes={lignes}
@@ -544,32 +632,79 @@ export function RoutesTransfert() {
   const lieux = useLieux();
   const [routes, setRoutes] = useState<{ source_id: string; destination_id: string }[] | null>(null);
   const [ouvert, setOuvert] = useState('');
+  const [occupe, setOccupe] = useState('');
   const [erreur, setErreur] = useState('');
   const charger = async () => { const { data } = await supabase.from('routes_transfert').select('source_id, destination_id'); setRoutes((data ?? []) as NonNullable<typeof routes>); };
   useEffect(() => { void charger(); }, []);
-  async function basculer(src: string, dst: string) {
-    const actuelles = (routes ?? []).filter((r) => r.source_id === src).map((r) => r.destination_id);
-    const nouvelles = actuelles.includes(dst) ? actuelles.filter((x) => x !== dst) : [...actuelles, dst];
-    const { error } = await supabase.rpc('definir_routes', { p_source: src, p_destinations: nouvelles });
+  async function definir(src: string, destinations: string[]) {
+    setOccupe(src); setErreur('');
+    const { error } = await supabase.rpc('definir_routes', { p_source: src, p_destinations: destinations });
+    setOccupe('');
     if (error) setErreur(messageErreur(error)); else await charger();
   }
+  const basculer = (src: string, dst: string, actuelles: string[]) => definir(src, actuelles.includes(dst) ? actuelles.filter((x) => x !== dst) : [...actuelles, dst]);
   if (!lieux || !routes) return null;
+  const icone = (l: Lieu) => (l.magasin_general ? 'entrepot' : 'boutiques');
   return (
-    <section className="pile-serree">
+    <section className="pile-serree routes">
       <h2 className="titre-section">Transferts autorisés</h2>
-      <p className="discret petit">Par défaut, un lieu peut envoyer vers tous les autres. Cochez des destinations pour un lieu : seules celles-ci lui seront permises.</p>
-      {erreur && <p className="alerte alerte-erreur">{erreur}</p>}
-      <ul className="liste-simple">
+      <div className="routes-aide">
+        <Icone nom="transferts" taille={20} />
+        <p>Choisissez, pour chaque lieu, <strong>vers où il a le droit d’envoyer de la marchandise</strong>.
+          « Vers tous les lieux » : aucune limite. « Seulement vers… » : il n’envoie qu’aux lieux cochés ; les autres sont grisés dans « Nouveau transfert » et refusés par la base.
+          Chaque transfert reste ensuite à autoriser par la direction.</p>
+      </div>
+      {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}
+      <ul className="routes-liste">
         {lieux.map((src) => {
           const dest = routes.filter((r) => r.source_id === src.id).map((r) => r.destination_id);
+          const autres = lieux.filter((l) => l.id !== src.id);
+          const limite = dest.length > 0;
+          const deplie = ouvert === src.id;
           return (
-            <li key={src.id} className="ligne-routes">
-              <button type="button" className="ligne-cloture-corps" onClick={() => setOuvert(ouvert === src.id ? '' : src.id)}>
-                <strong>{src.nom}</strong><span className="discret petit">{dest.length ? `vers ${dest.map((x) => lieux.find((l) => l.id === x)?.nom).join(', ')} seulement` : 'vers tous les lieux'}</span></button>
-              {ouvert === src.id && (
-                <span className="puces-categories">
-                  {lieux.filter((l) => l.id !== src.id).map((l) => <button key={l.id} type="button" className="puce-categorie" aria-pressed={dest.includes(l.id)} onClick={() => void basculer(src.id, l.id)}>{l.nom}</button>)}
+            <li key={src.id} className={'route-carte' + (deplie ? ' ouverte' : '')}>
+              <button type="button" className="route-tete" aria-expanded={deplie} onClick={() => setOuvert(deplie ? '' : src.id)}>
+                <span className="route-icone"><Icone nom={icone(src)} taille={20} /></span>
+                <span className="route-texte">
+                  <strong>{src.nom}{src.magasin_general && <small className="discret"> · magasin</small>}</strong>
+                  <span className="route-resume">
+                    {limite
+                      ? <>Envoie seulement vers {dest.map((x) => <span key={x} className="route-puce">{lieux.find((l) => l.id === x)?.nom ?? 'Lieu'}</span>)}</>
+                      : <span className="route-libre"><Icone nom="pointage" taille={14} /> Vers tous les lieux</span>}
+                  </span>
                 </span>
+                <span className="route-modifier">{deplie ? 'Fermer' : <><Icone nom="crayon" taille={15} /> Régler</>}</span>
+              </button>
+              {deplie && (
+                <div className="route-reglage">
+                  <div className="route-mode" role="radiogroup" aria-label={`Envois de ${src.nom}`}>
+                    <button type="button" role="radio" aria-checked={!limite} className={'route-mode-choix' + (!limite ? ' actif' : '')} disabled={occupe === src.id}
+                      onClick={() => { if (limite) void definir(src.id, []); }}>
+                      <Icone nom="monde" taille={16} /> Vers tous les lieux
+                    </button>
+                    <button type="button" role="radio" aria-checked={limite} className={'route-mode-choix' + (limite ? ' actif' : '')} disabled={occupe === src.id}
+                      onClick={() => { if (!limite && autres[0]) void definir(src.id, [autres.find((l) => l.magasin_general)?.id ?? autres[0].id]); }}>
+                      <Icone nom="cadenas" taille={16} /> Seulement vers…
+                    </button>
+                  </div>
+                  {limite && (
+                    <>
+                      <p className="discret petit">Touchez un lieu pour l’autoriser ou le retirer :</p>
+                      <div className="route-lieux">
+                        {autres.map((l) => {
+                          const ok = dest.includes(l.id);
+                          return (
+                            <button key={l.id} type="button" className={'route-lieu' + (ok ? ' actif' : '')} aria-pressed={ok} disabled={occupe === src.id || (ok && dest.length === 1)}
+                              title={ok && dest.length === 1 ? 'Au moins un lieu : sinon choisissez « Vers tous les lieux »' : undefined}
+                              onClick={() => void basculer(src.id, l.id, dest)}>
+                              <Icone nom={ok ? 'pointage' : icone(l)} taille={16} /><span>{l.nom}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
+                </div>
               )}
             </li>
           );

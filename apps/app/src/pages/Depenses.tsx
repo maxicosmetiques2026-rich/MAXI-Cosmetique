@@ -140,6 +140,14 @@ function TableauFinances({ directrice, comptes }: { directrice: boolean; comptes
   const max = Math.max(1, ...(s.par_categorie ?? []).map((c) => Number(c.montant)));
   return (
     <>
+      {Number(s.factures_reste) > 0 && (
+        <section className="alerte-factures" role="status">
+          <span className="alerte-factures-icone"><Icone nom="alerte" taille={22} /></span>
+          <span className="alerte-factures-texte"><strong>Factures fournisseurs non réglées : {fcfa(s.factures_reste)} F</strong>
+            <small>Des arrivages restent à payer. Réglez-les depuis le volet Factures.</small></span>
+          <button className="bouton bouton-petit bouton-payer" onClick={() => naviguer('/depenses/factures')}><Icone nom="argent" taille={16} /> Payer</button>
+        </section>
+      )}
       {filtreMois}
       <section className="kpis" aria-label={'Finances de ' + libelleMois(mois)}>
         <Kpi icone="tendance" titre="Ventes du mois" valeur={fcfa(s.ventes)} unite="F" />
@@ -376,6 +384,21 @@ function Factures({ directrice, lieux, nomLieu, comptes, apres }: {
         <Kpi icone="alerte" titre="Dettes échues" valeur={fcfa(totalEchu)} unite="F" alerte={totalEchu > 0} onClick={() => setFiltre('echues')} />
         <Kpi icone="calendrier" titre="Dues sous 7 jours" valeur={fcfa(bientot)} unite="F" alerte={bientot > 0} />
       </section>
+      {(() => {
+        const nonReglees = (liste ?? []).filter((f) => !f.annulee && Number(f.reste) > 0);
+        if (!nonReglees.length) return null;
+        const echues = nonReglees.filter(enRetard).length;
+        return (
+          <section className={'alerte-factures' + (echues ? ' alerte-factures-echue' : '')} role="status">
+            <span className="alerte-factures-icone"><Icone nom="alerte" taille={22} /></span>
+            <span className="alerte-factures-texte">
+              <strong>{nonReglees.length} facture{nonReglees.length > 1 ? 's' : ''} non réglée{nonReglees.length > 1 ? 's' : ''} · {fcfa(totalReste)} F à payer</strong>
+              <small>{echues ? `${echues} échue${echues > 1 ? 's' : ''} : ${fcfa(totalEchu)} F en retard. ` : ''}{bientot ? `${fcfa(bientot)} F à payer sous 7 jours.` : ''}</small>
+            </span>
+            {filtre !== 'a_regler' && <button className="bouton bouton-petit" onClick={() => setFiltre('a_regler')}>Voir</button>}
+          </section>
+        );
+      })()}
       <div className="rangee-actions rangee-entre">
         <div className="puces-filtre" role="group" aria-label="Filtrer">
           {([['a_regler', 'À régler'], ['echues', 'Échues'], ['reglees', 'Réglées'], ['toutes', 'Toutes']] as const).map(([v, l]) => (
@@ -402,6 +425,11 @@ function Factures({ directrice, lieux, nomLieu, comptes, apres }: {
                   : enRetard(f) ? <span className="etat etat-refus">Échue depuis {dette(f)?.jours_retard} j · reste {fcfa(f.reste)} F</span>
                   : <span className="etat etat-attente">{dette(f)?.statut === 'bientot' ? STATUT_DETTE.bientot.libelle + ' · ' : ''}Reste {fcfa(f.reste)} F</span>}
                 <strong className="montant">{fcfa(f.montant)} F</strong>
+                {directrice && !f.annulee && Number(f.reste) > 0 && (
+                  <button className="bouton bouton-petit bouton-payer" onClick={(e) => { e.stopPropagation(); setDetail(f); }} aria-label={`Payer la facture ${f.fournisseur}`}>
+                    <Icone nom="argent" taille={16} /> Payer
+                  </button>
+                )}
               </li>
             ))}
           </ul>
