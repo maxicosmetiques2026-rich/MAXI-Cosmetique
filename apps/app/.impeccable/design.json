@@ -1,0 +1,197 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-14T01:00:12.495057+00:00",
+  "title": "Design System: MAXI Cosmétique",
+  "extensions": {
+    "colorMeta": {
+      "or": {
+        "role": "primary",
+        "displayName": "Or lisible",
+        "canonical": "#a77b16",
+        "tonalRamp": [
+          "#2b1f05",
+          "#4a360a",
+          "#6b4e0f",
+          "#8f6913",
+          "#a77b16",
+          "#c99d3e",
+          "#e3c47c",
+          "#f5e7c4"
+        ]
+      },
+      "or-vif": {
+        "role": "primary",
+        "displayName": "Or vif",
+        "canonical": "#d4a537"
+      },
+      "porcelaine": {
+        "role": "neutral",
+        "displayName": "Porcelaine",
+        "canonical": "#f9f9f7",
+        "tonalRamp": [
+          "#1d1c19",
+          "#3a3934",
+          "#5c5a53",
+          "#807d74",
+          "#a7a399",
+          "#cbc8bf",
+          "#e8e6e0",
+          "#f9f9f7"
+        ]
+      },
+      "encre": {
+        "role": "neutral",
+        "displayName": "Encre",
+        "canonical": "#15120c"
+      },
+      "ecrin-noir": {
+        "role": "neutral",
+        "displayName": "Écrin noir",
+        "canonical": "#0b0907"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Salutation de la connexion."
+      },
+      "chiffre": {
+        "displayName": "Chiffre",
+        "purpose": "Chiffres des tuiles, en or."
+      }
+    },
+    "shadows": [
+      {
+        "name": "repos",
+        "value": "0 1px 2px rgb(40 30 10 / 0.05), 0 10px 30px -12px rgb(40 30 10 / 0.18)",
+        "purpose": "Tuiles, cartes, entête."
+      },
+      {
+        "name": "haute",
+        "value": "0 2px 6px rgb(40 30 10 / 0.06), 0 24px 60px -20px rgb(40 30 10 / 0.35)",
+        "purpose": "Survol, feuilles, fenêtres."
+      },
+      {
+        "name": "or",
+        "value": "0 8px 22px -10px rgb(168 122 30 / 0.75)",
+        "purpose": "Sous le bouton principal et l'onglet actif."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.23, 1, 0.32, 1)",
+        "purpose": "Toutes les transitions d'état."
+      },
+      {
+        "name": "ease-ressort",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Saut des icônes ; le rebond vient des étapes de l'animation."
+      },
+      {
+        "name": "halo",
+        "value": "5.5s linear infinite",
+        "purpose": "Comète d'or autour du logo."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "petit-telephone",
+        "value": "420px"
+      },
+      {
+        "name": "tablette",
+        "value": "700px"
+      },
+      {
+        "name": "ordinateur",
+        "value": "960px"
+      },
+      {
+        "name": "large",
+        "value": "1200px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Bouton principal",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Action principale d'un écran.",
+      "html": "<button class=\"ds-bouton-or\">Se connecter</button>",
+      "css": ".ds-bouton-or{min-height:50px;padding:0 22px;border:0;border-radius:999px;font:650 16px 'Bodoni Moda',Georgia,serif;color:#1a1305;background:linear-gradient(135deg,#f7e3a1 0%,#d9ad45 38%,#b88821 62%,#f0cf74 100%);box-shadow:inset 0 1px 0 rgb(255 255 255/.55),0 8px 22px -10px rgb(168 122 30/.75);cursor:pointer;transition:transform 160ms cubic-bezier(.23,1,.32,1),box-shadow 220ms}.ds-bouton-or:hover{box-shadow:inset 0 1px 0 rgb(255 255 255/.6),0 12px 30px -10px rgb(168 122 30/.9)}.ds-bouton-or:active{transform:scale(.97)}.ds-bouton-or:focus-visible{outline:2px solid #d4a537;outline-offset:3px}"
+    },
+    {
+      "name": "Champ",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Champ en pastille.",
+      "html": "<input class=\"ds-champ\" placeholder=\"ex. awa.k\">",
+      "css": ".ds-champ{min-height:52px;padding:12px 18px;border:1px solid #e4ddcd;border-radius:999px;background:#fff;font:16px 'Bodoni Moda',Georgia,serif;color:#15120c;caret-color:#d4a537;transition:border-color 160ms,box-shadow 220ms}.ds-champ:focus{outline:none;border-color:#d4a537;box-shadow:0 0 0 4px rgb(212 165 55/.22)}"
+    },
+    {
+      "name": "Tuile",
+      "kind": "card",
+      "refersTo": "tuile",
+      "description": "Case de la grille Bento.",
+      "html": "<div class=\"ds-tuile\"><span class=\"ds-tuile-titre\">Stock critique</span><span class=\"ds-tuile-chiffre\">3</span></div>",
+      "css": ".ds-tuile{display:grid;gap:14px;padding:18px;border-radius:22px;background:rgb(255 255 255/.66);backdrop-filter:blur(18px) saturate(1.35);border:1px solid rgb(150 112 30/.2);box-shadow:inset 0 1px 0 rgb(255 255 255/.9),0 10px 30px -12px rgb(40 30 10/.18);transition:transform 260ms cubic-bezier(.23,1,.32,1)}.ds-tuile:hover{transform:translateY(-3px)}.ds-tuile-titre{font:650 15px 'Bodoni Moda',Georgia,serif;color:#625a4b}.ds-tuile-chiffre{font:600 38px/1 'Bodoni Moda',Georgia,serif;color:#a77b16;font-variant-numeric:lining-nums tabular-nums}"
+    },
+    {
+      "name": "Onglet du dock",
+      "kind": "nav",
+      "refersTo": "onglet-actif",
+      "description": "Case du dock mobile.",
+      "html": "<button class=\"ds-onglet\" aria-current=\"page\">Accueil</button><button class=\"ds-onglet\">Stock</button>",
+      "css": ".ds-onglet{min-height:58px;min-width:66px;border-radius:19px;border:1px solid rgb(150 112 30/.2);background:rgb(255 255 255/.6);font:650 11px 'Bodoni Moda',Georgia,serif;color:#625a4b;cursor:pointer}.ds-onglet[aria-current=page]{color:#1a1305;border-color:transparent;background:linear-gradient(135deg,#f7e3a1 0%,#d9ad45 38%,#b88821 62%,#f0cf74 100%)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "L'écrin",
+    "overview": "L'app se lit comme la vitrine éclairée d'une parfumerie de luxe : un fond net, des surfaces de verre posées dessus comme des plateaux de présentation, et l'or réservé à ce qui compte. C'est d'abord un outil de travail : le luxe passe par la précision des détails, jamais au détriment de la lecture.",
+    "keyCharacteristics": [
+      "Verre fumé à filet doré sur un fond net, avec des lueurs dorées localisées.",
+      "Or métallique réservé aux actions principales, à l'élément actif et aux chiffres clés.",
+      "Une seule police dans toute l’app : Bodoni Moda.",
+      "Grille Bento sur 2, 4 ou 6 colonnes, sans trou.",
+      "Champs et boutons en pastille, surfaces arrondies de 22 à 30 px."
+    ],
+    "rules": [
+      {
+        "name": "La règle de l'or rare",
+        "body": "L'or plein ne sert qu'aux actions principales, à l'élément actif de la navigation et aux chiffres clés.",
+        "section": "colors"
+      },
+      {
+        "name": "La règle des états",
+        "body": "Vert, ambre et rouge disent réussite, attention et erreur, rien d'autre.",
+        "section": "colors"
+      },
+      {
+        "name": "La règle du chiffre en Bodoni",
+        "body": "Tout chiffre qui se lit d'un coup d'œil est en Bodoni avec chiffres alignés.",
+        "section": "typography"
+      },
+      {
+        "name": "La règle du verre utile",
+        "body": "Le verre se pose sur des lueurs dorées localisées, jamais sur un aplat uni.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do utiliser les variables plutôt que des valeurs en dur.",
+      "Do mettre les logos en paire via le composant Logo.",
+      "Do n'afficher que des données réelles, avec un état vide honnête.",
+      "Do garder chaque animation désactivable par la préférence « moins de mouvement ».",
+      "Do héberger toute police et toute image dans l'app."
+    ],
+    "donts": [
+      "Don't teinter le fond clair en crème ou en beige.",
+      "Don't poser du verre sur un aplat uni.",
+      "Don't rogner un logo ni l'utiliser en filigrane coupé.",
+      "Don't utiliser l'or pour une alerte.",
+      "Don't répéter dans une tuile ce que l'entête dit déjà."
+    ]
+  }
+}

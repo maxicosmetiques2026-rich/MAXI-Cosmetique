@@ -1,0 +1,45 @@
+# Configuration Supabase (CLI). Les réglages de sécurité importants :
+project_id = "maxi-cosmetique"
+
+[api]
+# Seuls ces schémas sont exposés par l'API.
+schemas = ["public"]
+max_rows = 1000
+
+[auth]
+site_url = "http://localhost:5190"
+additional_redirect_urls = []
+# Session courte, renouvelée tant que l'app est utilisée.
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+refresh_token_reuse_interval = 10
+# PERSONNE ne peut s'inscrire seul : les comptes sont créés par la direction
+# ou un gérant, via la fonction creer-utilisateur.
+enable_signup = false
+minimum_password_length = 10
+password_requirements = "lower_upper_letters_digits"
+
+[auth.email]
+enable_signup = false
+enable_confirmations = false
+secure_password_change = true
+
+[auth.mfa.totp]
+# Double authentification (application Authenticator) : exigée pour la direction dans l'app.
+enroll_enabled = true
+verify_enabled = true
+
+[auth.rate_limit]
+# Limite les essais de mot de passe.
+sign_in_sign_ups = 30
+token_refresh = 150
+
+[storage]
+file_size_limit = "10MiB"
+
+[functions.creer-utilisateur]
+verify_jwt = true
+
+[functions.envoyer-push]
+# Appelée par les webhooks de la base, authentifiée par son secret partagé.
+verify_jwt = false

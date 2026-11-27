@@ -1,0 +1,76 @@
+import { useState, type FormEvent } from 'react';
+import { Logo, salutation } from '../Marque';
+import { useSession } from '../session';
+import { configurationManquante } from '../supabase';
+
+export function Connexion() {
+  const { connecter } = useSession();
+  const [identifiant, setIdentifiant] = useState('');
+  const [motDePasse, setMotDePasse] = useState('');
+  const [voir, setVoir] = useState(false);
+  const [erreur, setErreur] = useState('');
+  const [envoi, setEnvoi] = useState(false);
+  const { mot } = salutation();
+
+  async function soumettre(e: FormEvent) {
+    e.preventDefault();
+    if (!identifiant.trim() || !motDePasse) return setErreur('Saisissez votre identifiant et votre mot de passe.');
+    setErreur(''); setEnvoi(true);
+    const msg = await connecter(identifiant, motDePasse);
+    setEnvoi(false);
+    if (msg) setErreur(msg);
+  }
+
+  return (
+    <main className="ecran-connexion">
+      <div className="aurore" aria-hidden="true"><span /><span /><span /></div>
+      <div className="connexion-carte verre">
+        <Logo halo className="connexion-logo" />
+        <div className="connexion-titre">
+          <h1>{mot}</h1>
+          <p className="discret">Connectez-vous à l’espace équipe du groupe.</p>
+        </div>
+
+        {configurationManquante && (
+          <p className="alerte alerte-attention" role="status">
+            Configuration absente : copiez <code>.env.example</code> en <code>.env.local</code> et renseignez le projet Supabase.
+          </p>
+        )}
+
+        <form onSubmit={soumettre} className="formulaire" noValidate>
+          <label className="champ">
+            <span>Identifiant</span>
+            <input
+              value={identifiant} onChange={(e) => setIdentifiant(e.target.value)}
+              autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+              enterKeyHint="next" required placeholder="ex. awa.k"
+            />
+          </label>
+          <label className="champ">
+            <span>Mot de passe</span>
+            <div className="champ-avec-bouton">
+              <input
+                type={voir ? 'text' : 'password'} value={motDePasse} onChange={(e) => setMotDePasse(e.target.value)}
+                autoComplete="current-password" enterKeyHint="go" required
+              />
+              <button type="button" className="bouton-texte" onClick={() => setVoir(!voir)} aria-pressed={voir}>
+                {voir ? 'Masquer' : 'Afficher'}
+              </button>
+            </div>
+          </label>
+          {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}
+          <button className="bouton bouton-principal" disabled={envoi}>
+            {envoi ? 'Connexion…' : 'Se connecter'}
+          </button>
+        </form>
+        <p className="discret petit" style={{ textAlign: 'center' }}>
+          Pas de compte ou mot de passe oublié : demandez à votre gérant. Les comptes sont créés par l’équipe.
+        </p>
+        <div className="enseignes-bandeau" aria-label="Enseignes du groupe">
+          <Logo enseigne="maxi" />
+          <span className="bazar"><Logo enseigne="bazar" /></span>
+        </div>
+      </div>
+    </main>
+  );
+}

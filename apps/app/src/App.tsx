@@ -1,0 +1,145 @@
+// Application : routes du groupe, des enseignes, des boutiques et des magasins.
+import { Coquille } from './Coquille';
+import { EcranChargement } from './Marque';
+import { useLieux } from './lieux';
+import { autorise, cheminBoutique, entreeDe, lireCheminBoutique, lireCheminEnseigne, naviguer, rolesDansBoutique, useChemin, voletsDuLieu } from './navigation';
+import { Accueil } from './pages/Accueil';
+import { Boutiques } from './pages/Boutiques';
+import { Compte } from './pages/Compte';
+import { Parametres } from './pages/Parametres';
+import { Connexion } from './pages/Connexion';
+import { Equipe } from './pages/Equipe';
+import { Magasins } from './pages/Magasins';
+import { Chat } from './pages/Chat';
+import { Stock } from './pages/Stock';
+import { Recherche } from './pages/Recherche';
+import { Facturation } from './pages/Facturation';
+import { Analyses } from './pages/Analyses';
+import { Transferts } from './pages/Transferts';
+import { TableauMagasin } from './pages/TableauMagasin';
+import { RecapBoutique } from './pages/RecapBoutique';
+import { estOuverteMaintenant, lireHoraires } from './horaires';
+import { NouveauMotDePasse } from './pages/NouveauMotDePasse';
+import { useSession } from './session';
+import { Modules } from './pages/Modules';
+import { DepensesLieu, EDepenses } from './pages/Depenses';
+import { RessourcesHumaines } from './pages/RessourcesHumaines';
+import { Caisse } from './pages/Caisse';
+import { Clients } from './pages/Clients';
+import { Journal, PagePilotage, Rapports } from './pages/Pilotage';
+import { SiteWeb } from './pages/SiteWeb';
+import { CommandesEnLigne } from './pages/CommandesEnLigne';
+import { DROIT_DU_VOLET, estRetire, useDroitsRetires } from './Robustesse';
+
+export function App() {
+  const { chargement, session, profil, affectations, roles, refuse, deconnecter } = useSession();
+  const chemin = useChemin();
+  const lieux = useLieux();
+  const retires = useDroitsRetires();
+
+  if (chargement) return <EcranChargement />;
+  if (!session) return <Connexion />;
+  if (refuse) {
+    return (
+      <main className="ecran-connexion">
+        <div className="aurore" aria-hidden="true"><span /><span /><span /></div>
+        <div className="connexion-carte verre">
+          <h1>Compte désactivé</h1>
+          <p>Ce compte n’a plus accès à l’application. Rapprochez-vous de votre gérant.</p>
+          <button className="bouton" onClick={deconnecter}>Se déconnecter</button>
+        </div>
+      </main>
+    );
+  }
+  if (!profil) return <EcranChargement />;
+  if (profil.mdp_provisoire) return <NouveauMotDePasse />;
+
+  // ---- Page d'une enseigne : ses boutiques ----
+  const enEnseigne = lireCheminEnseigne(chemin);
+  if (enEnseigne) {
+    return <Coquille chemin={chemin} titre="Boutiques de l’enseigne"><Accueil vue="accueil" enseigne={enEnseigne} /></Coquille>;
+  }
+
+  // ---- Niveau d'une boutique : /boutique/<id>/<volet> ----
+  const enBoutique = lireCheminBoutique(chemin);
+  if (enBoutique) {
+    if (!lieux) return <Coquille chemin={chemin} titre="Boutique"><p className="discret" aria-busy="true">Chargement…</p></Coquille>;
+    const lieu = lieux.find((l) => l.id === enBoutique.id);
+    // Boutique inconnue ou non confiée : retour à l'accueil.
+    if (!lieu) { queueMicrotask(() => naviguer('/')); return <Coquille chemin="/" titre="Accueil"><Accueil vue="accueil" /></Coquille>; }
+    const volet = voletsDuLieu(lieu.magasin_general).find((v) => v.chemin === enBoutique.volet);
+    const rolesIci = rolesDansBoutique(profil, affectations, lieu.id);
+    if (!volet || !autorise(volet, rolesIci) || (DROIT_DU_VOLET[volet.chemin] && estRetire(retires, DROIT_DU_VOLET[volet.chemin], lieu.id))) {
+      queueMicrotask(() => naviguer(cheminBoutique(lieu.id)));
+      return <Coquille chemin={cheminBoutique(lieu.id)} titre={lieu.magasin_general ? 'Tableau du magasin' : 'Tableau de bord'} boutique={lieu}>
+        {lieu.magasin_general ? <TableauMagasin lieu={lieu} /> : <><Accueil vue="tableau" boutique={lieu.id} /><RecapBoutique lieu={lieu} /></>}</Coquille>;
+    }
+    // Hors des jours et heures d'ouverture, l'équipe ne voit que le tableau de bord ;
+    // la Directrice garde tout. (La base refuse aussi la vente : boutique_ouverte.)
+    const direction = profil.role === 'super_admin' || profil.role === 'responsable_enseigne';
+    const h = lireHoraires(lieu.horaires);
+    const fermee = !lieu.magasin_general && (!lieu.actif || (!!h && !estOuverteMaintenant(h)));
+    if (fermee && !direction && volet.chemin !== '') {
+      return (
+        <Coquille chemin={chemin} titre={volet.libelle} boutique={lieu}>
+          <div className="vide"><p>{lieu.nom} est fermée en ce moment.</p><p className="discret">Ce volet rouvrira aux heures d’ouverture.</p></div>
+        </Coquille>
+      );
+    }
+    return (
+      <Coquille chemin={chemin} titre={volet.libelle} boutique={lieu}>
+        {volet.chemin === '' ? (lieu.magasin_general ? <TableauMagasin lieu={lieu} /> : <><Accueil vue="tableau" boutique={lieu.id} /><RecapBoutique lieu={lieu} /></>)
+          : volet.chemin === '/messages' ? <Chat key={location.search} boutique={lieu.id} />
+          : volet.chemin === '/stock' ? <Stock lieu={lieu} />
+          : volet.chemin === '/recherche' ? <Recherche boutique={lieu.id} />
+          : volet.chemin === '/ventes' ? <Facturation lieu={lieu} />
+          : volet.chemin === '/analyses' ? <Analyses lieu={lieu} />
+          : volet.chemin === '/transferts' ? <Transferts lieu={lieu} />
+          : volet.chemin === '/depenses' ? <DepensesLieu lieu={lieu} />
+          : volet.chemin === '/caisse' ? <Caisse lieu={lieu} />
+          : volet.chemin === '/clients' ? <Clients lieu={lieu} />
+          : volet.chemin === '/rapports' ? <Rapports lieu={lieu} />
+          : volet.chemin === '/pilotage' ? <PagePilotage lieu={lieu} />
+          : volet.chemin === '/commandes' ? <CommandesEnLigne boutique={lieu.id} />
+          : <div className="vide"><p>Cet écran arrive avec le {volet.lot}.</p><p className="discret">Il montrera les données de {lieu.nom} uniquement.</p></div>}
+      </Coquille>
+    );
+  }
+
+  // Un écran réservé à un autre rôle ne s'affiche pas, même par l'adresse.
+  // (La vraie protection est en base : les règles d'accès refusent les données.)
+  const entree = entreeDe(chemin);
+  if (!entree || !autorise(entree, roles)) {
+    if (chemin !== '/') queueMicrotask(() => naviguer('/'));
+    return <Coquille chemin="/" titre="Accueil"><Modules /></Coquille>;
+  }
+
+  return (
+    <Coquille chemin={chemin} titre={entree.libelle}>
+      {entree.chemin === '/' && <Modules />}
+      {entree.chemin === '/enseignes' && <Accueil vue="accueil" />}
+      {entree.chemin === '/depenses' && <EDepenses chemin={chemin} />}
+      {entree.chemin === '/rh' && <RessourcesHumaines chemin={chemin} />}
+      {entree.chemin === '/site' && <SiteWeb chemin={chemin} />}
+      {entree.chemin === '/tableau' && <Accueil vue="tableau" />}
+      {entree.chemin === '/compte' && <Compte />}
+      {entree.chemin === '/parametres' && <Parametres />}
+      {entree.chemin === '/boutiques' && <Boutiques />}
+      {entree.chemin === '/equipe' && <Equipe />}
+      {entree.chemin === '/magasins' && <Magasins />}
+      {entree.chemin === '/messages' && <Chat key={location.search} />}
+      {entree.chemin === '/recherche' && <Recherche />}
+      {entree.chemin === '/facturation' && <Facturation />}
+      {entree.chemin === '/analyses' && <Analyses />}
+      {entree.chemin === '/rapports' && <Rapports />}
+      {entree.chemin === '/pilotage' && <PagePilotage />}
+      {entree.chemin === '/journal' && <Journal />}
+      {entree.chemin === '/transferts' && <Transferts />}
+      {entree.lot && (
+        <div className="vide">
+          <p>Cet écran arrive avec le {entree.lot}.</p>
+        </div>
+      )}
+    </Coquille>
+  );
+}

@@ -1,0 +1,23 @@
+{
+  "name": "maxi-cosmetique",
+  "private": true,
+  "version": "0.1.0",
+  "description": "MAXI Cosmétique : gestion des boutiques, caisse, stock, transferts et messagerie interne (PWA + Supabase)",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w app",
+    "build": "npm run build -w app",
+    "typecheck": "npm run typecheck -w app && npm run typecheck -w site",
+    "test:db": "node supabase/tests/tester-base.mjs",
+    "dev:site": "npm run dev -w site",
+    "build:site": "npm run build -w site"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.2.17"
+  }
+}
