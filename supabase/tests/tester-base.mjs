@@ -2109,5 +2109,39 @@ console.log('\nParamètres généraux : ticket, modes de paiement, retours, clô
   verifier('vente annulée : le point de ce passage est retiré', (await db.query('select public.solde_points($1) as p', [cl])).rows[0].p === 2);
 }
 
+// ---- Réinitialisation de lieux -------------------------------------------
+{
+  console.log('\nRéinitialisation de lieux');
+  const compte = async (sql, p) => Number((await db.query(sql, p)).rows[0].n);
+  const avantB = {
+    ventes: await compte('select count(*) n from public.ventes where boutique_id = $1', [bB]),
+    stock: await compte('select count(*) n from public.mouvements_stock where boutique_id = $1', [bB]),
+  };
+  verifier('il y a des ventes à effacer dans la boutique A', (await compte('select count(*) n from public.ventes where boutique_id = $1', [bA])) > 0);
+  const tout = ['ventes', 'stock', 'transferts', 'depenses'];
+  await refuse('une gérante ne réinitialise pas', U.gerantA, `select reinitialiser_lieux($1::uuid[], $2::text[], 'REINITIALISER')`, [[bA], tout]);
+  await refuse('sans le mot de confirmation : refusé', U.admin, `select reinitialiser_lieux($1::uuid[], $2::text[], 'oui')`, [[bA], tout]);
+  await refuse('partie inconnue : refusée', U.admin, `select reinitialiser_lieux($1::uuid[], $2::text[], 'REINITIALISER')`, [[bA], ['clients']]);
+  const ap = (await un(U.admin, 'select apercu_reinitialisation($1::uuid[], $2::text[]) as a', [[bA], tout])).a;
+  verifier('l’aperçu compte les ventes à effacer', ap.ventes > 0, JSON.stringify(ap));
+  const copies = await compte('select count(*) n from public.sauvegardes_auto');
+  const r = (await un(U.admin, `select reinitialiser_lieux($1::uuid[], $2::text[], 'REINITIALISER') as r`, [[bA], tout])).r;
+  verifier('réinitialisation faite', r.ventes > 0, JSON.stringify(r));
+  verifier('plus aucune vente ni session de caisse dans A',
+    (await compte('select count(*) n from public.ventes where boutique_id = $1', [bA])) === 0
+    && (await compte('select count(*) n from public.sessions_caisse where boutique_id = $1', [bA])) === 0);
+  verifier('stock de A remis à zéro',
+    (await compte('select count(*) n from public.stocks where boutique_id = $1', [bA])) === 0
+    && (await compte('select count(*) n from public.mouvements_stock where boutique_id = $1', [bA])) === 0);
+  verifier('transferts de A effacés', (await compte('select count(*) n from public.transferts where source_id = $1 or destination_id = $1', [bA])) === 0);
+  verifier('la boutique B n’est pas touchée',
+    (await compte('select count(*) n from public.ventes where boutique_id = $1', [bB])) === avantB.ventes
+    && (await compte('select count(*) n from public.mouvements_stock where boutique_id = $1', [bB])) === avantB.stock);
+  verifier('produits et clients conservés', (await compte('select count(*) n from public.produits')) > 0 && (await compte('select count(*) n from public.clients')) > 0);
+  verifier('une copie de la base est faite juste avant', (await compte('select count(*) n from public.sauvegardes_auto')) >= Math.min(copies + 1, 7));
+  verifier('la réinitialisation est inscrite au journal', (await compte(`select count(*) n from public.journal where action = 'REINITIALISATION'`)) === 1);
+  await refuse('ensuite les registres redeviennent inaltérables', U.admin, 'delete from public.mouvements_stock where boutique_id = $1', [bB]);
+}
+
 console.log(`\n${ok} réussis, ${ko} échoués`);
 process.exit(ko ? 1 : 0);

@@ -242,6 +242,129 @@ const NOMS: Record<string, string> = { produits: 'produits', ventes: 'ventes', c
   employes: 'employés', presences: 'présences', conges: 'congés', avances: 'avances', bulletins: 'bulletins de paie',
   routes_transfert: 'routes de transfert', etapes_transfert: 'étapes de transfert', droits_retires: 'droits retirés', pertes: 'pertes' };
 
+// ---- Réinitialisation de boutiques et de magasins --------------------------
+const PARTIES_REINIT: { cle: string; titre: string; detail: string; icone: string }[] = [
+  { cle: 'ventes', titre: 'Ventes et caisse', detail: 'Ventes, tickets, caisse, clôtures, retours, crédits clients, commandes en ligne', icone: 'caisse' },
+  { cle: 'stock', titre: 'Stock', detail: 'Quantités remises à zéro, lots, mouvements, arrivages, pertes, inventaires', icone: 'stock' },
+  { cle: 'transferts', titre: 'Transferts', detail: 'Transferts partis de ces lieux ou arrivés dans ces lieux', icone: 'transferts' },
+  { cle: 'depenses', titre: 'Dépenses', detail: 'Dépenses, factures fournisseurs, budgets, mouvements des comptes de ces lieux', icone: 'facture' },
+];
+const NOMS_APERCU: Record<string, string> = { ventes: 'ventes', sessions_caisse: 'journées de caisse', retours: 'retours', commandes_en_ligne: 'commandes en ligne',
+  produits_en_stock: 'produits en stock', mouvements_stock: 'mouvements de stock', receptions: 'arrivages', pertes: 'pertes', inventaires: 'inventaires',
+  transferts: 'transferts', depenses: 'dépenses', factures: 'factures', stocks: 'lignes de stock' };
+
+function ReinitialiserLieux({ fermer, fait }: { fermer: () => void; fait: (texte: string) => void }) {
+  type Lieu = { id: string; nom: string; enseigne_id: string | null; magasin_general: boolean };
+  const [lieux, setLieux] = useState<Lieu[] | null>(null);
+  const [enseignes, setEnseignes] = useState<Record<string, string>>({});
+  const [choisis, setChoisis] = useState<Set<string>>(new Set());
+  const [parties, setParties] = useState<Set<string>>(new Set());
+  const [apercu, setApercu] = useState<Record<string, number> | null>(null);
+  const [mot, setMot] = useState('');
+  const [encours, setEncours] = useState(false);
+  const [erreur, setErreur] = useState('');
+  useEffect(() => {
+    void Promise.all([
+      supabase.from('boutiques').select('id, nom, enseigne_id, magasin_general').order('nom'),
+      supabase.from('enseignes').select('id, nom'),
+    ]).then(([b, e]) => {
+      setLieux((b.data ?? []) as Lieu[]);
+      setEnseignes(Object.fromEntries(((e.data ?? []) as { id: string; nom: string }[]).map((x) => [x.id, x.nom])));
+    });
+  }, []);
+  useEffect(() => {
+    setApercu(null); setMot('');
+    if (!choisis.size || !parties.size) return;
+    let actif = true;
+    void supabase.rpc('apercu_reinitialisation', { p_lieux: [...choisis], p_parties: [...parties] })
+      .then(({ data }) => { if (actif) setApercu((data ?? {}) as Record<string, number>); });
+    return () => { actif = false; };
+  }, [choisis, parties]);
+  const basculer = (set: Set<string>, maj: (s: Set<string>) => void, v: string) => { const n = new Set(set); if (n.has(v)) n.delete(v); else n.add(v); maj(n); };
+  const boutiques = (lieux ?? []).filter((l) => !l.magasin_general);
+  const magasins = (lieux ?? []).filter((l) => l.magasin_general);
+  const groupes = [...new Set(boutiques.map((b) => b.enseigne_id ?? ''))];
+  const pret = choisis.size > 0 && parties.size > 0 && mot.trim().toUpperCase() === 'REINITIALISER' && !encours;
+  const nomsChoisis = (lieux ?? []).filter((l) => choisis.has(l.id)).map((l) => l.nom);
+  async function lancer() {
+    setErreur(''); setEncours(true);
+    const { data, error } = await supabase.rpc('reinitialiser_lieux', { p_lieux: [...choisis], p_parties: [...parties], p_confirmation: 'REINITIALISER' });
+    setEncours(false);
+    if (error) return setErreur(messageErreur(error));
+    const r = data as Record<string, number>;
+    const eff = Object.entries(r).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${NOMS_APERCU[k] ?? k.replace(/_/g, ' ')}`);
+    fait(`Réinitialisation faite pour ${nomsChoisis.join(', ')}${eff.length ? ` : ${eff.join(', ')} effacés` : ' (il n’y avait rien à effacer)'}. Une copie de la base a été faite juste avant.`);
+  }
+  const puce = (l: Lieu, icone: string) => (
+    <button key={l.id} type="button" className={'creation-lieu' + (choisis.has(l.id) ? ' actif' : '')} aria-pressed={choisis.has(l.id)}
+      onClick={() => basculer(choisis, setChoisis, l.id)}>
+      <Icone nom={(choisis.has(l.id) ? 'pointage' : icone) as never} taille={15} /> {l.nom}
+    </button>
+  );
+  return (
+    <Fenetre titre="Réinitialiser" sousTitre="Remettre à zéro des boutiques ou des magasins" icone="corbeille" fermer={fermer} large
+      pied={<>
+        <button type="button" className="bouton" onClick={fermer}>Annuler</button>
+        <button type="button" className="bouton bouton-danger" disabled={!pret} onClick={() => void lancer()}>
+          <Icone nom="corbeille" taille={16} /> {encours ? 'Réinitialisation…' : 'Réinitialiser'}
+        </button>
+      </>}>
+      <div className="reinit">
+        <section className="creation-bloc" aria-label="Lieux">
+          <span className="creation-bloc-titre"><Icone nom="boutiques" taille={17} /> 1. Quels lieux ?
+            <small className="discret">{choisis.size ? `${choisis.size} choisi${choisis.size > 1 ? 's' : ''}` : 'touchez pour choisir'}</small></span>
+          {!lieux ? <p className="discret" aria-busy="true">Chargement…</p> : <>
+            {groupes.map((g) => (
+              <div key={g} className="creation-lieux">
+                <span className="creation-lieux-groupe">{enseignes[g] ?? 'Boutiques'}</span>
+                {boutiques.filter((b) => (b.enseigne_id ?? '') === g).map((b) => puce(b, 'boutiques'))}
+              </div>
+            ))}
+            {!!magasins.length && (
+              <div className="creation-lieux">
+                <span className="creation-lieux-groupe">Magasins</span>
+                {magasins.map((m) => puce(m, 'entrepot'))}
+              </div>
+            )}
+          </>}
+        </section>
+
+        <section className="creation-bloc" aria-label="Ce qu’il faut réinitialiser">
+          <span className="creation-bloc-titre"><Icone nom="corbeille" taille={17} /> 2. Que faut-il effacer ?</span>
+          <div className="reinit-parties">
+            {PARTIES_REINIT.map((p) => (
+              <button key={p.cle} type="button" className={'reinit-partie' + (parties.has(p.cle) ? ' actif' : '')} aria-pressed={parties.has(p.cle)}
+                onClick={() => basculer(parties, setParties, p.cle)}>
+                <span className="reinit-partie-icone"><Icone nom={(parties.has(p.cle) ? 'pointage' : p.icone) as never} taille={18} /></span>
+                <span className="reinit-partie-texte"><strong>{p.titre}</strong><small>{p.detail}</small></span>
+              </button>
+            ))}
+          </div>
+          <small className="discret">Jamais effacés : produits, prix, clients, comptes utilisateurs, paramètres.</small>
+        </section>
+
+        {choisis.size > 0 && parties.size > 0 && (
+          <section className="reinit-confirmation" aria-label="Confirmation">
+            <p className="reinit-apercu">
+              <Icone nom="alerte" taille={18} />
+              <span>
+                <strong>Sera effacé dans {nomsChoisis.join(', ')} :</strong>{' '}
+                {!apercu ? 'calcul…' : Object.entries(apercu).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${NOMS_APERCU[k] ?? k}`).join(' · ') || 'rien pour l’instant (déjà vide).'}
+              </span>
+            </p>
+            <p className="discret petit">Une copie complète de la base est faite juste avant (visible dans « Copies automatiques ») : en cas d’erreur, on peut la restaurer.</p>
+            <label className="champ">
+              <span>Pour confirmer, tapez <strong>REINITIALISER</strong></span>
+              <input value={mot} onChange={(e) => setMot(e.target.value)} placeholder="REINITIALISER" autoComplete="off" spellCheck={false} />
+            </label>
+          </section>
+        )}
+        {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}
+      </div>
+    </Fenetre>
+  );
+}
+
 export function SectionSauvegarde() {
   const [auto, setAuto] = useState<{ id: number; cree_le: string; taille: number; empreinte: string; comptes: Record<string, number> }[] | null>(null);
   const [histo, setHisto] = useState<{ id: number; action: string; cree_le: string; acteur_id: string | null }[]>([]);
@@ -249,6 +372,8 @@ export function SectionSauvegarde() {
   const [erreur, setErreur] = useState('');
   const [fichier, setFichier] = useState<{ doc: unknown; verif: Verif; nom: string } | null>(null);
   const [confirmer, setConfirmer] = useState(false);
+  const [reinit, setReinit] = useState(false);
+  const direction = useSession().profil?.role === 'super_admin';
   const charger = async () => {
     const [a, j] = await Promise.all([
       supabase.from('sauvegardes_auto').select('id, cree_le, taille, empreinte, comptes').order('cree_le', { ascending: false }),
@@ -313,7 +438,14 @@ export function SectionSauvegarde() {
           <span className="sauvegarde-action-texte"><strong>Restaurer un fichier…</strong><small>Remet seulement ce qui manque, n’écrase jamais rien</small></span>
           <input type="file" accept="application/json,.json" hidden onChange={(e) => { void choisir(e.target.files?.[0]); e.target.value = ''; }} />
         </label>
+        {direction && (
+          <button type="button" className="sauvegarde-action sauvegarde-action-danger" onClick={() => setReinit(true)}>
+            <span className="sauvegarde-action-icone"><Icone nom="corbeille" taille={22} /></span>
+            <span className="sauvegarde-action-texte"><strong>Réinitialiser…</strong><small>Remettre à zéro des boutiques ou des magasins choisis</small></span>
+          </button>
+        )}
       </div>
+      {reinit && <ReinitialiserLieux fermer={() => setReinit(false)} fait={(t) => { setReinit(false); setErreur(''); setEtat(t); void charger(); }} />}
       {etat && <p className="alerte alerte-succes" role="status">{etat}</p>}
       {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}
       {fichier && (
@@ -341,7 +473,7 @@ export function SectionSauvegarde() {
       {!!histo.length && <>
         <h3 className="fiche-sous-titre">Historique</h3>
         <ul className="liste-simple">
-          {histo.map((h) => <li key={h.id}><span>{new Date(h.cree_le).toLocaleString('fr-FR')}</span><span className="discret">{{ EXPORT: 'Téléchargement', RESTAURATION: 'Restauration', SAUVEGARDE: 'Copie automatique' }[h.action] ?? h.action}</span></li>)}
+          {histo.map((h) => <li key={h.id}><span>{new Date(h.cree_le).toLocaleString('fr-FR')}</span><span className="discret">{{ EXPORT: 'Téléchargement', RESTAURATION: 'Restauration', SAUVEGARDE: 'Copie automatique', REINITIALISATION: 'Réinitialisation' }[h.action] ?? h.action}</span></li>)}
         </ul>
       </>}
     </section>
