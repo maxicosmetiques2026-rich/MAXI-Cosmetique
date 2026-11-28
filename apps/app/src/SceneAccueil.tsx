@@ -17,9 +17,11 @@ function Cliente({ robe, peau = '#5a3b22', cheveux = '#2a1a10', sac, marche }: {
   );
 }
 
-export function SceneAccueil() {
+/** `ferme` : boutique fermée (toutes les caisses clôturées) : lumières éteintes,
+ *  plus de clients ni de vendeuse, pancarte FERMÉ sur la porte ; rien ne bouge. */
+export function SceneAccueil({ ferme = false }: { ferme?: boolean }) {
   return (
-    <svg viewBox="0 0 560 170" width="560" height="170" role="presentation">
+    <svg viewBox="0 0 560 170" width="560" height="170" role="presentation" className={ferme ? 'acc-fermee' : undefined}>
       <defs>
         <linearGradient id="acc-mur" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff8ee" /><stop offset="1" stopColor="#fbe7d4" /></linearGradient>
         <linearGradient id="acc-or" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f8c58f" /><stop offset="1" stopColor="#c2560f" /></linearGradient>
@@ -38,9 +40,9 @@ export function SceneAccueil() {
         {[160, 270, 440].map((x, i) => (
           <g key={x}>
             <path d={`M${x} 0v16`} stroke="#d9a77c" strokeWidth="1.2" />
-            <ellipse className="acc-halo" style={{ animationDelay: `${-i * 1.1}s` }} cx={x} cy="40" rx="34" ry="26" fill="url(#acc-lumiere)" />
-            <path d={`M${x - 9} 24 q9 -10 18 0z`} fill="#c2560f" />
-            <circle cx={x} cy="25" r="2.6" fill="#fff3d6" />
+            {!ferme && <ellipse className="acc-halo" style={{ animationDelay: `${-i * 1.1}s` }} cx={x} cy="40" rx="34" ry="26" fill="url(#acc-lumiere)" />}
+            <path d={`M${x - 9} 24 q9 -10 18 0z`} fill={ferme ? '#8a5a3a' : '#c2560f'} />
+            <circle cx={x} cy="25" r="2.6" fill={ferme ? '#6b5a4c' : '#fff3d6'} />
           </g>
         ))}
 
@@ -76,13 +78,13 @@ export function SceneAccueil() {
         <path d="M327 134c-8 -14 -14 -18 -20 -20M327 134c2 -16 6 -22 12 -26M327 134c-2 -12 -2 -20 2 -28" stroke="#6f9a5a" strokeWidth="3" fill="none" strokeLinecap="round" />
 
         {/* La cliente qui choisit un produit au rayon */}
-        <g transform="translate(250 150)">
+        {!ferme && <g transform="translate(250 150)">
           <Cliente robe="#3f6b8f" peau="#4a3220" />
           <g className="acc-bras-rayon"><path d="M-5 -32 L-14 -50" stroke="#3f6b8f" strokeWidth="3.4" strokeLinecap="round" /><circle cx="-14.5" cy="-51" r="2.3" fill="#4a3220" /></g>
-        </g>
+        </g>}
 
-        {/* La vendeuse, derrière le comptoir */}
-        <g transform="translate(468 112)">
+        {/* La vendeuse, derrière le comptoir (partie quand la boutique est fermée) */}
+        {!ferme && <g transform="translate(468 112)">
           <path d="M-14 0 Q-13 -30 0 -32 Q13 -30 14 0 Z" fill="#c2560f" />
           <path d="M-7 0 Q-7 -22 0 -24 Q7 -22 7 0 Z" fill="#fff4e8" />
           <circle cx="0" cy="-40" r="8" fill="#5a3b22" />
@@ -91,7 +93,7 @@ export function SceneAccueil() {
           <circle cx="-3" cy="-41" r=".9" fill="#fff" /><circle cx="3" cy="-41" r=".9" fill="#fff" />
           <path d="M-3.2 -36.5 q3.2 2.6 6.4 0" stroke="#fff" strokeWidth="1" fill="none" strokeLinecap="round" />
           <g className="acc-bras-salut"><path d="M-11 -22 L-22 -38" stroke="#c2560f" strokeWidth="4" strokeLinecap="round" /><circle cx="-22.8" cy="-39.5" r="3" fill="#5a3b22" /></g>
-        </g>
+        </g>}
 
         {/* Comptoir MAXI, caisse et bouquet */}
         <rect x="392" y="110" width="160" height="8" rx="4" fill="#e8a066" />
@@ -100,7 +102,19 @@ export function SceneAccueil() {
         <rect x="508" y="96" width="26" height="14" rx="3" fill="#2f2a24" /><rect x="512" y="90" width="18" height="7" rx="2" fill="#45403a" /><rect x="514" y="99" width="14" height="5" rx="1" fill="#8fd1a7" />
         <path d="M410 110v-8" stroke="#6f9a5a" strokeWidth="2" /><circle cx="406" cy="100" r="3.6" fill="#e8a7b5" /><circle cx="413" cy="98" r="3.6" fill="#f2a65e" /><circle cx="410" cy="94" r="3.4" fill="#b0566f" />
 
+        {/* Fermée : la pénombre tombe, une pancarte FERMÉ pend à la porte. */}
+        {ferme && <>
+          <rect width="560" height="170" fill="#2a1d12" opacity=".32" />
+          <g transform="translate(45 74)">
+            <path d="M-12 -8 L0 -18 L12 -8" fill="none" stroke="#8a5a3a" strokeWidth="1.2" />
+            <circle cx="0" cy="-18" r="1.6" fill="#8a5a3a" />
+            <rect x="-22" y="-8" width="44" height="16" rx="3" fill="#fff4e8" stroke="#b42318" strokeWidth="1.5" />
+            <text x="0" y="3.5" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#b42318" letterSpacing="1" fontFamily="inherit">FERMÉ</text>
+          </g>
+        </>}
+
         {/* La cliente qui entre et vient jusqu'au comptoir */}
+        {!ferme && <>
         <g className="acc-marcheuse"><Cliente robe="#7a3b69" sac="#c2560f" marche /></g>
         <g className="acc-arretee" transform="translate(372 150)"><Cliente robe="#7a3b69" sac="#c2560f" /></g>
         {/* … puis elle repart vers la porte, un sac MAXI en plus, et ressort */}
@@ -115,6 +129,7 @@ export function SceneAccueil() {
           <path d="M392 70c-2 -3 -6 -1 -4 2l4 4 4 -4c2 -3 -2 -5 -4 -2z" />
           <path className="acc-coeur-2" d="M404 78c-1.6 -2.4 -4.8 -.8 -3.2 1.6l3.2 3.2 3.2 -3.2c1.6 -2.4 -1.6 -4 -3.2 -1.6z" />
         </g>
+        </>}
       </g>
     </svg>
   );

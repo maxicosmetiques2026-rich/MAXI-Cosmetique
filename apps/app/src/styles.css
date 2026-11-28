@@ -5022,3 +5022,6 @@ body:has(.voile, .fenetre-voile, .voile-tiroir) .nav-mobile { display: none; }
 
 /* Arrivage : la ligne du dernier produit scanné est mise en évidence. */
 .ligne-op.ligne-scannee { border-radius: 14px; background: rgb(232 132 42 / 0.12); box-shadow: inset 0 0 0 1.5px rgb(232 132 42 / 0.45); transition: background .4s ease, box-shadow .4s ease; }
+
+/* Accueil : boutique fermée, plus rien ne bouge. */
+.acc-fermee * { animation: none !important; }

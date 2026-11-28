@@ -28,7 +28,7 @@ export function BandeauBienvenue({ nom }: { nom: string }) {
           <p className="bienvenue-message">{s.message}</p>
         </div>
       </div>
-      <div className="bienvenue-scene" aria-hidden="true"><SceneAccueil /></div>
+      <div className="bienvenue-scene" aria-hidden="true"><SceneAccueil ferme={!ouvert} /></div>
       <span className="sr" role="status">{ouvert ? `${caisses ?? ''} caisse(s) ouverte(s)` : 'Toutes les caisses sont clôturées : boutiques fermées'}</span>
     </section>
   );
