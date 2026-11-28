@@ -315,11 +315,22 @@ export function FormReception({ lieu, produits: produitsLieu, fermer, apres, arr
   const [etat, setEtat] = useState('');
   const [envoi, setEnvoi] = useState(false);
 
-  const ajouter = useCallback((p: Produit) => setLignes((ls) => {
-    const i = ls.map((l) => l.pid).lastIndexOf(p.id);
-    if (i >= 0) return ls.map((l, k) => (k === i ? { ...l, quantite: l.quantite + 1 } : l));
-    return [...ls, { cle: Math.random(), pid: p.id, quantite: 1, cout: p.prix_achat != null ? String(p.prix_achat) : '', lot: '', peremption: '', prix: String(p.prix_vente ?? '') }];
-  }), []);
+  // Dernier produit scanné : la liste défile jusqu'à lui et le met en évidence un instant.
+  const [dernier, setDernier] = useState<{ pid: string; n: number } | null>(null);
+  const listeArticles = useRef<HTMLElement>(null);
+  const ajouter = useCallback((p: Produit) => {
+    setDernier((d) => ({ pid: p.id, n: (d?.n ?? 0) + 1 }));
+    setLignes((ls) => {
+      const i = ls.map((l) => l.pid).lastIndexOf(p.id);
+      if (i >= 0) return ls.map((l, k) => (k === i ? { ...l, quantite: l.quantite + 1 } : l));
+      return [...ls, { cle: Math.random(), pid: p.id, quantite: 1, cout: p.prix_achat != null ? String(p.prix_achat) : '', lot: '', peremption: '', prix: String(p.prix_vente ?? '') }];
+    });
+  }, []);
+  useEffect(() => {
+    if (!dernier) return;
+    const lignesDom = listeArticles.current?.querySelectorAll<HTMLElement>(`[data-pid="${dernier.pid}"]`);
+    lignesDom?.[lignesDom.length - 1]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [dernier]);
   const maj = (cle: number, c: Partial<LigneRec>) => setLignes((ls) => ls.map((l) => (l.cle === cle ? { ...l, ...c } : l)));
   const total = lignes.reduce((s, l) => s + lireMontant(l.cout) * l.quantite, 0);
   const unites = lignes.reduce((s, l) => s + l.quantite, 0);
@@ -497,12 +508,12 @@ export function FormReception({ lieu, produits: produitsLieu, fermer, apres, arr
       <div className="formulaire operation">
         {categorieArrivage && <p className="puce puce-categorie-arrivage">Nouveaux produits rangés dans : <strong>{cheminCat(categorieArrivage)}</strong></p>}
         <ChampScan produits={produits} surProduit={ajouter} surInconnu={(c) => setInconnu(c)} boutonAjouter placeholder="Scannez, ou tapez le nom puis « Ajouter »" />
-        <section className="tableau-lignes" aria-label="Articles reçus">
+        <section className="tableau-lignes" aria-label="Articles reçus" ref={listeArticles}>
           {!!lignes.length && <div className="ligne-op ligne-op-tete ligne-op-arrivage" aria-hidden="true"><span>Article</span><span>Qté</span><span>Prix de vente</span><span>Coût unit.</span><span>Lot</span><span>Péremption</span><span /></div>}
           {lignes.map((l) => {
             const p = produit(l.pid);
             return (
-              <div key={l.cle} className="ligne-op ligne-op-arrivage">
+              <div key={l.cle} data-pid={l.pid} className={'ligne-op ligne-op-arrivage' + (dernier?.pid === l.pid ? ' ligne-scannee' : '')}>
                 <span className="ligne-op-nom">{p ? nomProduit(p) : 'Produit'}{p && p.prix_vente === 0 && !l.prix ? <small className="attention"> · prix à renseigner</small> : null}</span>
                 <input type="number" className="champ-quantite" min={1} inputMode="numeric" value={l.quantite} onChange={(e) => maj(l.cle, { quantite: Math.floor(Number(e.target.value)) })} aria-label="Quantité" />
                 <input type="text" className="champ-quantite" inputMode="numeric" value={l.prix} placeholder="·" disabled={!peutPrix} onChange={(e) => maj(l.cle, { prix: e.target.value })} aria-label="Prix de vente" />
