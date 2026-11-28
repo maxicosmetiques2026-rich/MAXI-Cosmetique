@@ -75,9 +75,12 @@ export function Stock({ lieu }: { lieu: Lieu }) {
   // Supprimer un produit : la direction seulement (Directrice, Assistante, responsable d'enseigne).
   const peutRetirer = direction;
   const peutArchiverFournisseur = direction || affectations.some((a) => a.role === 'gerant');
+  const [aSupprimer, setASupprimer] = useState<Produit | null>(null);
+  const [suppression, setSuppression] = useState(false);
   async function supprimerProduit(p: Produit) {
-    if (!confirm(`Supprimer « ${nomProduit(p)} » du catalogue ? Il n’apparaîtra plus à la vente ; son historique reste.`)) return;
+    setSuppression(true);
     const { error } = await supabase.rpc('retirer_produit', { p_produit: p.id });
+    setSuppression(false); setASupprimer(null);
     if (error) return setErreur(messageErreur(error));
     await charger();
   }
@@ -160,6 +163,16 @@ export function Stock({ lieu }: { lieu: Lieu }) {
 
   return (
     <div className="pile">
+      {aSupprimer && (
+        <Fenetre titre="Supprimer le produit" sousTitre={nomProduit(aSupprimer)} icone="corbeille" fermer={() => setASupprimer(null)}
+          pied={<>
+            <button type="button" className="bouton" onClick={() => setASupprimer(null)}>Annuler</button>
+            <button type="button" className="bouton bouton-danger" disabled={suppression} autoFocus onClick={() => void supprimerProduit(aSupprimer)}>
+              <Icone nom="corbeille" taille={16} /> {suppression ? 'Suppression…' : 'Oui, supprimer'}</button>
+          </>}>
+          <p>Supprimer <strong>{nomProduit(aSupprimer)}</strong> du catalogue ? Il n’apparaîtra plus à la vente ni dans le stock ; son historique (ventes, mouvements) reste.</p>
+        </Fenetre>
+      )}
       <section className="bento stock-chiffres" aria-label="Résumé du stock">
         <div className="tuile"><span className="tuile-chiffre">{produits.filter((p) => qte(p.id) > 0).length}</span><span className="tuile-libelle">produits en stock</span></div>
         <div className="tuile"><span className="tuile-chiffre">{fcfa(totalUnites)}</span><span className="tuile-libelle">unités</span></div>
@@ -317,7 +330,7 @@ export function Stock({ lieu }: { lieu: Lieu }) {
                           {peutCatalogue && <button type="button" className="bouton-icone" title="Modifier le produit" aria-label={`Modifier ${nomProduit(p)}`}
                             onClick={() => (p.est_pack ? setFormPack(p) : setEdition(p))}><Icone nom="crayon" taille={17} /></button>}
                           {peutRetirer && <button type="button" className="bouton-icone bouton-icone-danger" title="Supprimer le produit" aria-label={`Supprimer ${nomProduit(p)}`}
-                            onClick={() => void supprimerProduit(p)}><Icone nom="corbeille" taille={17} /></button>}
+                            onClick={() => setASupprimer(p)}><Icone nom="corbeille" taille={17} /></button>}
                         </span>
                       )}
                     </li>
