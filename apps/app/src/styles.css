@@ -5000,3 +5000,18 @@ body:has(.voile, .fenetre-voile, .voile-tiroir) .nav-mobile { display: none; }
 .reinit-apercu { display: flex; gap: 10px; align-items: flex-start; margin: 0; color: var(--err); }
 .reinit-apercu svg { flex: none; margin-top: 2px; }
 .reinit-apercu span { color: var(--ink); }
+
+/* ---- Caisse : le bouton « Encaisser » reste toujours visible ---- */
+@media (min-width: 901px) {
+  /* Le panier tient dans l'écran, même agrandi (zoom) ; s'il déborde, il défile et le bouton reste collé en bas. */
+  .caisse-panier { position: sticky; top: 92px; max-height: calc((100dvh - 110px) / var(--zoom, 1)) !important; min-height: 0 !important;
+    align-self: start !important; overflow-y: auto; overscroll-behavior: contain; }
+  .caisse-panier .caisse-actions { position: sticky; bottom: -14px; z-index: 3; margin: 0 -14px -14px; padding: 10px 14px 14px;
+    background: linear-gradient(to top, rgb(255 250 242 / 0.97) 70%, rgb(255 250 242 / 0)); border-radius: 0 0 26px 26px; }
+  :root[data-theme="sombre"] .caisse-panier .caisse-actions { background: linear-gradient(to top, rgb(30 22 14 / 0.97) 70%, rgb(30 22 14 / 0)); }
+}
+@media (max-width: 900px) {
+  /* Téléphone et tablette : la barre « Encaisser » passe AU-DESSUS de la barre de navigation. */
+  .caisse-barre-mobile { bottom: calc(88px + env(safe-area-inset-bottom)) !important; z-index: 45 !important; }
+  .caisse { padding-bottom: 80px; }
+}

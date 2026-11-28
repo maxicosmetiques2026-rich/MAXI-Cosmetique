@@ -12,6 +12,8 @@ function lire() {
 }
 function appliquer(z: number) {
   document.documentElement.style.setProperty('zoom', z === 1 ? '' : String(z));
+  // Les hauteurs « écran » (100dvh) sont agrandies avec le zoom : la caisse s'en sert pour rester dans l'écran.
+  document.documentElement.style.setProperty('--zoom', String(z));
   try { if (z === 1) localStorage.removeItem(CLE); else localStorage.setItem(CLE, String(z)); } catch { /* */ }
 }
 // Dès le chargement : la taille choisie revient.
