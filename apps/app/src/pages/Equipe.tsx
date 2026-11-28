@@ -4,6 +4,7 @@ import { Icone } from '../Icone';
 import { useEnseignes } from '../lieux';
 import { entreesPour, voletsPour } from '../navigation';
 import { useSession } from '../session';
+import { problemes } from './NouveauMotDePasse';
 import {
   LIBELLE_ROLE, libelleCompte, messageErreur, supabase,
   type Boutique, type Profil, type Role, type RoleBoutique,
@@ -456,6 +457,10 @@ function Creation({ perimetre, postes, fermer, apres }: {
   const [identifiant, setIdentifiant] = useState('');
   const [identifiantTouche, setIdentifiantTouche] = useState(false);
   const [telephone, setTelephone] = useState('');
+  // Mot de passe choisi par la personne elle-même, saisi par celle qui crée le compte.
+  const [motDePasse, setMotDePasse] = useState('');
+  const [voirMdp, setVoirMdp] = useState(false);
+  const manqueMdp = problemes(motDePasse);
   // Les trois rôles du groupe : gérante (une boutique), superviseur (des boutiques
   // ou magasins, en lecture seule), directrice (tout).
   const [type, setType] = useState<TypeCompte>('gerante');
@@ -477,7 +482,7 @@ function Creation({ perimetre, postes, fermer, apres }: {
     ...entreesPour(rolesCompte).toutes, ...voletsPour(rolesCompte, false).toutes, ...voletsPour(rolesCompte, true).toutes,
   ].filter((e) => e.chemin !== '' && e.chemin !== '/' && e.chemin !== '/compte').map((e) => [e.chemin, e])).values()];
   const basculerModule = (c: string) => setModulesOff((m) => { const n = new Set(m); if (n.has(c)) n.delete(c); else n.add(c); return n; });
-  const pret = nom.trim().length >= 2 && identValide && affectationsValides;
+  const pret = nom.trim().length >= 2 && identValide && affectationsValides && manqueMdp.length === 0;
   const basculer = (id: string) => setSupervisees((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   async function soumettre(e: FormEvent) {
@@ -486,7 +491,7 @@ function Creation({ perimetre, postes, fermer, apres }: {
     setEnvoi(true); setErreur('');
     const { data, error } = await supabase.functions.invoke('creer-utilisateur', {
       body: {
-        nom_complet: nom.trim(), identifiant: ident, telephone: telephone.trim() || null,
+        nom_complet: nom.trim(), identifiant: ident, telephone: telephone.trim() || null, mot_de_passe: motDePasse,
         role: type === 'directrice' || type === 'assistante' ? 'super_admin' : 'employe',
         enseigne_id: null,
         affectations: type === 'gerante' ? [...supervisees].map((id) => ({ boutique_id: id, role: 'gerant' }))
@@ -515,13 +520,13 @@ function Creation({ perimetre, postes, fermer, apres }: {
       const f = await supabase.rpc('definir_fonction', { p_profil: data.id, p_fonction: 'assistante' });
       if (f.error) setErreur('Compte créé, mais le titre d’assistante n’a pas pu être enregistré : ' + f.error.message);
     }
-    setCree({ identifiant: data.identifiant, mdp: data.mot_de_passe_provisoire });
+    setCree({ identifiant: data.identifiant, mdp: data.mot_de_passe_provisoire ?? '' });
     void apres();
   }
 
   async function copier() {
     if (!cree) return;
-    try { await navigator.clipboard.writeText(`Identifiant : ${cree.identifiant}\nMot de passe provisoire : ${cree.mdp}`); setCopie(true); }
+    try { await navigator.clipboard.writeText(cree.mdp ? `Identifiant : ${cree.identifiant}\nMot de passe provisoire : ${cree.mdp}` : `Identifiant : ${cree.identifiant}`); setCopie(true); }
     catch { setCopie(false); }
   }
 
@@ -529,12 +534,14 @@ function Creation({ perimetre, postes, fermer, apres }: {
     return (
       <Feuille titre="Compte créé" fermer={fermer}>
         <div className="pile secret-apparition">
-          <p>À remettre <strong>en main propre</strong> à {nom.trim()}. À sa première connexion, l’app lui demandera de choisir son propre mot de passe.</p>
+          {cree.mdp
+            ? <p>À remettre <strong>en main propre</strong> à {nom.trim()}. À sa première connexion, l’app lui demandera de choisir son propre mot de passe.</p>
+            : <p>{nom.trim()} peut se connecter dès maintenant avec cet identifiant et <strong>le mot de passe choisi</strong>.</p>}
           <div className="secret">
             <div><span className="discret petit">Identifiant</span><span className="secret-valeur">{cree.identifiant}</span></div>
-            <div><span className="discret petit">Mot de passe provisoire</span><span className="secret-valeur">{cree.mdp}</span></div>
+            {cree.mdp && <div><span className="discret petit">Mot de passe provisoire</span><span className="secret-valeur">{cree.mdp}</span></div>}
           </div>
-          <p className="alerte alerte-attention">Ce mot de passe ne s’affichera plus. Notez-le avant de fermer.</p>
+          {cree.mdp && <p className="alerte alerte-attention">Ce mot de passe ne s’affichera plus. Notez-le avant de fermer.</p>}
           <div className="rangee-actions">
             <button className="bouton" onClick={copier}><Icone nom="copier" taille={20} /> {copie ? 'Copié' : 'Copier'}</button>
             <button className="bouton bouton-principal" onClick={fermer}>C’est noté</button>
@@ -547,7 +554,7 @@ function Creation({ perimetre, postes, fermer, apres }: {
   return (
     <Feuille titre="Nouveau membre" fermer={fermer}>
       <form className="formulaire creation-membre" onSubmit={soumettre} noValidate>
-        <p className="creation-intro"><Icone nom="compte" taille={18} /> Le compte est créé avec un mot de passe provisoire, à remettre en main propre.</p>
+        <p className="creation-intro"><Icone nom="cadenas" taille={18} /> Demandez à la personne de choisir son mot de passe, puis saisissez-le <strong>en bas</strong> du formulaire, avant « Créer le compte ».</p>
         <label className="champ"><span>Nom complet</span>
           <span className="champ-icone"><Icone nom="compte" taille={18} />
           <input value={nom} onChange={(e) => setNom(e.target.value)} required minLength={2} maxLength={80} autoComplete="off" placeholder="ex. Awa Kodjo" /></span>
@@ -631,6 +638,19 @@ function Creation({ perimetre, postes, fermer, apres }: {
         {(type === 'directrice' || type === 'assistante') && (
           <p className="alerte alerte-attention">{type === 'assistante' ? 'Une assistante a les mêmes droits que la directrice' : 'Une directrice a tous les droits'} sur tout le groupe. À réserver à la direction.</p>
         )}
+
+        <section className="creation-bloc creation-mdp" aria-label="Mot de passe">
+          <span className="creation-bloc-titre"><Icone nom="cadenas" taille={17} /> Son mot de passe
+            <small className="discret">choisi par la personne</small></span>
+          <div className="champ-avec-bouton champ-icone"><Icone nom="cadenas" taille={18} />
+            <input type={voirMdp ? 'text' : 'password'} value={motDePasse} onChange={(e) => setMotDePasse(e.target.value)}
+              autoComplete="new-password" aria-label="Mot de passe du nouveau membre" maxLength={72} placeholder="Le mot de passe que la personne vous donne" />
+            <button type="button" className="bouton-texte" onClick={() => setVoirMdp(!voirMdp)} aria-pressed={voirMdp}>{voirMdp ? 'Masquer' : 'Afficher'}</button>
+          </div>
+          <small className={motDePasse && manqueMdp.length ? 'erreur-champ' : manqueMdp.length ? 'discret' : 'ok'}>
+            {manqueMdp.length ? 'Il faut : ' + manqueMdp.join(', ') + '.' : 'Mot de passe valable. La personne se connectera directement avec.'}
+          </small>
+        </section>
 
         {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}
         <div className="rangee-actions">

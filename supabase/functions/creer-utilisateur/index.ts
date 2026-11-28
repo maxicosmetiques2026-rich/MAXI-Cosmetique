@@ -79,6 +79,11 @@ Deno.serve(async (req) => {
   const role = String(corps.role ?? 'employe') as (typeof ROLES)[number];
   const enseigne = role === 'responsable_enseigne' && corps.enseigne_id ? String(corps.enseigne_id) : null;
   const brutes = Array.isArray(corps.affectations) ? corps.affectations : [];
+  // Mot de passe choisi par la personne (facultatif) : mêmes règles que dans l'app.
+  const choisi = typeof corps.mot_de_passe === 'string' && corps.mot_de_passe !== '' ? corps.mot_de_passe : null;
+  if (choisi !== null && (choisi.length < 10 || choisi.length > 72 || !/[a-z]/.test(choisi) || !/[A-Z]/.test(choisi) || !/[0-9]/.test(choisi))) {
+    return reponse(h, 400, { erreur: 'Mot de passe : 10 caractères au moins, avec une minuscule, une majuscule et un chiffre' });
+  }
 
   if (nom.length < 2 || nom.length > 80) return reponse(h, 400, { erreur: 'Nom invalide' });
   if (!/^[a-z0-9._-]{3,30}$/.test(identifiant)) return reponse(h, 400, { erreur: 'Identifiant : 3 à 30 caractères, lettres minuscules, chiffres, point, tiret' });
@@ -104,7 +109,7 @@ Deno.serve(async (req) => {
 
   // 2. Seulement maintenant, la clé de service.
   const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
-  const motDePasse = motDePasseProvisoire();
+  const motDePasse = choisi ?? motDePasseProvisoire();
   const { data: cree, error: errCompte } = await admin.auth.admin.createUser({
     email: `${identifiant}@${DOMAINE_INTERNE}`,
     password: motDePasse,
@@ -117,6 +122,8 @@ Deno.serve(async (req) => {
 
   const { error: errProfil } = await admin.from('profils').insert({
     id: cree.user.id, nom_complet: nom, identifiant, telephone, role, enseigne_id: enseigne,
+    // Choisi par la personne elle-même : rien à changer à la première connexion.
+    mdp_provisoire: choisi === null,
   });
   const { error: errAffect } = errProfil || !affectations.length ? { error: null } : await admin.from('affectations').insert(
     affectations.map((a) => ({ profil_id: cree.user.id, boutique_id: a.boutique_id, role: a.role, cree_par: qui.user.id })),
@@ -128,5 +135,8 @@ Deno.serve(async (req) => {
 
   // Le mot de passe provisoire est renvoyé UNE fois, à la personne qui crée le compte,
   // pour être remis en main propre. Il n'est stocké nulle part en clair.
-  return reponse(h, 201, { id: cree.user.id, identifiant, mot_de_passe_provisoire: motDePasse });
+  // Un mot de passe choisi par la personne n'est jamais renvoyé.
+  return reponse(h, 201, choisi === null
+    ? { id: cree.user.id, identifiant, mot_de_passe_provisoire: motDePasse }
+    : { id: cree.user.id, identifiant });
 });
