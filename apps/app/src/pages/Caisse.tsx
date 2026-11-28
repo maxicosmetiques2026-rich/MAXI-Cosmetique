@@ -49,7 +49,29 @@ const nomArticle = (a: Pick<Article, 'nom' | 'variante'>) => [a.nom, a.variante]
 /** Filtre « Packs » de la caisse. */
 const PACKS = '__packs';
 
+// Le panier occupe exactement la place qui reste sous lui dans l'écran : le bouton
+// « Encaisser » est donc toujours visible, sans faire défiler la page (zoom compris).
+function useHauteurRestante() {
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!el) return;
+    const maj = () => {
+      if (innerWidth <= 900) { el.style.removeProperty('max-height'); return; }
+      const zoom = Number(getComputedStyle(document.documentElement).getPropertyValue('--zoom')) || 1;
+      const haut = Math.max(0, el.getBoundingClientRect().top);
+      el.style.setProperty('max-height', `${Math.max(320, Math.floor((innerHeight - haut - 16) / zoom))}px`, 'important');
+    };
+    maj();
+    addEventListener('resize', maj);
+    addEventListener('scroll', maj, { passive: true, capture: true });
+    const ro = new ResizeObserver(maj); ro.observe(document.body);
+    return () => { removeEventListener('resize', maj); removeEventListener('scroll', maj, { capture: true }); ro.disconnect(); };
+  }, [el]);
+  return setEl;
+}
+
 export function Caisse({ lieu }: { lieu: Lieu }) {
+  const refPanier = useHauteurRestante();
   const { profil, affectations } = useSession();
   const roles = profil ? rolesDansBoutique(profil, affectations, lieu.id) : [];
   const gerante = roles.some((r) => r === 'gerant' || r === 'super_admin' || r === 'responsable_enseigne');
@@ -337,7 +359,7 @@ export function Caisse({ lieu }: { lieu: Lieu }) {
         </section>
 
         {/* Panier */}
-        <section className="caisse-panier verre" aria-label="Panier">
+        <section className="caisse-panier verre" aria-label="Panier" ref={refPanier}>
           <div className="caisse-panier-tete">
             <strong>Panier</strong>
             <span className="discret petit">{unites} article{unites > 1 ? 's' : ''}</span>
