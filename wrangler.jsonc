@@ -4,6 +4,8 @@
 {
   "name": "maxi-cosmetique",
   "compatibility_date": "2026-11-01",
+  // Active l'adresse gratuite https://maxi-cosmetique.<compte>.workers.dev à chaque déploiement.
+  "workers_dev": true,
   "assets": {
     "directory": "./apps/app/dist",
     // Toute adresse inconnue (/boutique/…, /parametres…) ouvre l'application.
