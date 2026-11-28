@@ -5,6 +5,7 @@ import { Icone } from './Icone';
 import { telecharger } from './pdf';
 import { useSession } from './session';
 import { messageErreur, supabase } from './supabase';
+import { confirmer } from './Confirmation';
 
 // Robustesse : droits par compte, déconnexion après inactivité, sauvegarde et
 // restauration, file des ventes faites hors connexion.
@@ -203,7 +204,7 @@ export function BandeauFileVentes() {
                     <span className="rangee-actions">
                       <button className="bouton bouton-petit" onClick={() => reessayerOperation(o.id)}>Réessayer</button>
                       <button className="outil-rond outil-danger" title="Abandonner cette opération" aria-label="Abandonner cette opération"
-                        onClick={() => { if (confirm('Abandonner cette opération ? Elle ne sera pas enregistrée.')) retirerOperation(o.id); }}><Icone nom="corbeille" taille={16} /></button>
+                        onClick={() => void confirmer('Abandonner cette opération ? Elle ne sera pas enregistrée.', { bouton: 'Oui, abandonner' }).then((ok) => { if (ok) retirerOperation(o.id); })}><Icone nom="corbeille" taille={16} /></button>
                     </span>
                   )}
                 </li>
@@ -222,7 +223,7 @@ export function BandeauFileVentes() {
                     <span className="rangee-actions">
                       <button className="bouton bouton-petit" onClick={() => reessayer(v.id)}>Réessayer</button>
                       <button className="outil-rond outil-danger" title="Abandonner cette vente" aria-label="Abandonner cette vente"
-                        onClick={() => { if (confirm('Abandonner cette vente ? Elle ne sera pas enregistrée.')) retirerDeFile(v.id); }}><Icone nom="corbeille" taille={16} /></button>
+                        onClick={() => void confirmer('Abandonner cette vente ? Elle ne sera pas enregistrée.', { bouton: 'Oui, abandonner' }).then((ok) => { if (ok) retirerDeFile(v.id); })}><Icone nom="corbeille" taille={16} /></button>
                     </span>
                   )}
                 </li>

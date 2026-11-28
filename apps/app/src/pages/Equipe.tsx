@@ -5,6 +5,7 @@ import { useEnseignes } from '../lieux';
 import { entreesPour, voletsPour } from '../navigation';
 import { useSession } from '../session';
 import { problemes } from './NouveauMotDePasse';
+import { confirmer } from '../Confirmation';
 import {
   LIBELLE_ROLE, libelleCompte, messageErreur, supabase,
   type Boutique, type Profil, type Role, type RoleBoutique,
@@ -99,7 +100,7 @@ export function Equipe() {
   const postes = useMemo(() => [...new Set([...POSTES, ...membres.map((m) => m.poste).filter(Boolean) as string[]])].sort((a, b) => a.localeCompare(b)), [membres]);
 
   async function basculerActif(m: Membre) {
-    if (m.actif && !confirm(`Désactiver le compte de ${m.nom_complet} ? Cette personne ne pourra plus se connecter.`)) return;
+    if (m.actif && !(await confirmer(`Désactiver le compte de ${m.nom_complet} ? Cette personne ne pourra plus se connecter.`, { titre: 'Désactiver le compte', bouton: 'Oui, désactiver' }))) return;
     setOccupe(m.id); setErreur('');
     const { error } = await supabase.rpc('modifier_compte', { p_profil: m.id, p_role: m.role, p_enseigne: m.enseigne_id, p_actif: !m.actif });
     setOccupe('');
@@ -681,7 +682,7 @@ function ModifierCompte({ membre, soiMeme, postes, fermer, apres }: {
     await apres(); fermer();
   }
   async function reinitialiser() {
-    if (!confirm(`Donner un nouveau mot de passe provisoire à ${membre.nom_complet} ? L’ancien ne marchera plus.`)) return;
+    if (!(await confirmer(`Donner un nouveau mot de passe provisoire à ${membre.nom_complet} ? L’ancien ne marchera plus.`, { titre: 'Réinitialiser le mot de passe', bouton: 'Oui, réinitialiser' }))) return;
     setEnvoi(true); setErreur('');
     const { data, error } = await supabase.functions.invoke('creer-utilisateur', { body: { action: 'reinitialiser', profil_id: membre.id } });
     setEnvoi(false);

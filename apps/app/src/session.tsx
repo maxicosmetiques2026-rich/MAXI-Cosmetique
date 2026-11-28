@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import type { Session } from '@supabase/supabase-js';
 import { DOMAINE_INTERNE, rolesDe, supabase, type Affectation, type Profil, type Role } from './supabase';
 import { desabonnerPush } from './push';
+import { confirmer } from './Confirmation';
 
 interface EtatSession {
   chargement: boolean;
@@ -75,7 +76,7 @@ export function FournisseurSession({ children }: { children: ReactNode }) {
       const enAttente = JSON.parse(localStorage.getItem('maxi-file-ventes') ?? '[]') as unknown[];
       const operations = JSON.parse(localStorage.getItem('maxi-file-operations') ?? '[]') as unknown[];
       const total = enAttente.length + operations.length;
-      if (total && !confirm(`${total} vente(s) ou opération(s) faite(s) hors connexion ne sont pas encore envoyées. En vous déconnectant, elles seront perdues. Se déconnecter quand même ?`)) return;
+      if (total && !(await confirmer(`${total} vente(s) ou opération(s) faite(s) hors connexion ne sont pas encore envoyées. En vous déconnectant, elles seront perdues. Se déconnecter quand même ?`, { titre: 'Se déconnecter', bouton: 'Me déconnecter quand même' }))) return;
     } catch { /* stockage indisponible */ }
     await desabonnerPush().catch(() => undefined);
     await Promise.resolve(supabase.rpc('journaliser_connexion', { p_action: 'DECONNEXION', p_appareil: navigator.userAgent.replace(/\s+/g, ' ').slice(0, 160) })).catch(() => undefined);

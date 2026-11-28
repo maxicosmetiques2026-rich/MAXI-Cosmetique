@@ -12,6 +12,7 @@ import { messageErreur, supabase } from '../supabase';
 import { avecCouts, chargerCouts } from '../couts';
 import type { Produit } from './Stock';
 import { ChampScan } from './StockPlus';
+import { confirmer } from '../Confirmation';
 
 // Transferts entre boutiques, magasins et entrepôts.
 // Brouillon → demande → validation → préparation → expédition (en transit) → réception
@@ -423,7 +424,7 @@ function DetailTransfert({ id, fermer, apres }: { id: string; fermer: () => void
         {['expedie', 'partiel'].includes(s) && d.agit(t.destination_id) && <button className="bouton bouton-principal" onClick={() => setAction('recevoir')}>Réceptionner</button>}
         {(s === 'ecart' || (s === 'partiel' && enEcart)) && (d.gere(t.source_id) || d.gere(t.destination_id)) && <button className="bouton bouton-principal" onClick={() => setAction('regulariser')}>Régler les écarts</button>}
         {['brouillon', 'demande', 'valide', 'prepare'].includes(s) && (auteur || d.gere(t.source_id) || d.gere(t.destination_id)) &&
-          <button className="bouton bouton-danger-doux" onClick={() => { if (confirm('Annuler ce transfert ?')) void simple('annuler_transfert', { p_transfert: t.id }); }}>Annuler le transfert</button>}
+          <button className="bouton bouton-danger-doux" onClick={() => void confirmer('Annuler ce transfert ?', { titre: 'Annuler le transfert', bouton: 'Oui, annuler' }).then((ok) => { if (ok) void simple('annuler_transfert', { p_transfert: t.id }); })}>Annuler le transfert</button>}
       </>}>
       <div className="pile-serree">
         <div className="rangee-actions"><span className={'statut ' + STATUT[s].classe}>{STATUT[s].libelle}</span>

@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import { App } from './App';
+import { HoteConfirmation } from './Confirmation';
 import { FondBeaute } from './FondBeaute';
 import { FournisseurSession } from './session';
 import './styles.css';
@@ -17,6 +18,7 @@ createRoot(document.getElementById('racine')!).render(
     <FondBeaute />
     <FournisseurSession>
       <App />
+      <HoteConfirmation />
     </FournisseurSession>
   </StrictMode>,
 );

@@ -12,6 +12,7 @@ import { avecCopie, executerOuGarder } from '../fileVentes';
 import { memeCode } from '../etiquettes';
 import { FormProduit, type Categorie, type Produit } from './Stock';
 import { ChoixCategorie } from './Packs';
+import { confirmer } from '../Confirmation';
 
 // Compléments du stock : fournisseurs, réceptions (avec scan, lots et corrections),
 // inventaires, alertes et lots. Chaque écran lit la base avec les droits du compte ;
@@ -414,7 +415,7 @@ export function FormReception({ lieu, produits: produitsLieu, fermer, apres, arr
   }
 
   async function abandonner() {
-    if (!confirm('Abandonner cet arrivage ? Les articles scannés ne seront pas ajoutés au stock.')) return;
+    if (!(await confirmer('Abandonner cet arrivage ? Les articles scannés ne seront pas ajoutés au stock.', { titre: 'Abandonner l’arrivage', bouton: 'Oui, abandonner' }))) return;
     await supabase.rpc('abandonner_arrivage', { p_id: id.current });
     await apres();
   }

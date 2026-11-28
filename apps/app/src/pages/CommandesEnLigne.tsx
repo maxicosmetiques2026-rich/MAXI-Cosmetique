@@ -4,6 +4,7 @@ import { Icone } from '../Icone';
 import { useLieux } from '../lieux';
 import { fcfa } from '../Module';
 import { messageErreur, supabase } from '../supabase';
+import { demanderTexte } from '../Confirmation';
 
 // Commandes passées sur le site : l'équipe les confirme (le stock est alors retiré),
 // les prépare, les livre ou les remet en boutique, enregistre les paiements.
@@ -128,7 +129,12 @@ function FicheCommande({ c, nomLieu, lieux, fermer, apres }: { c: Commande; nomL
     setPMontant(''); setPRef(''); await recharger(); await apres();
   }
   async function valider(id: string, statut: string) {
-    const ref = statut === 'confirme' ? prompt('Référence de la transaction') ?? '' : '';
+    let ref = '';
+    if (statut === 'confirme') {
+      const t = await demanderTexte('Référence de la transaction (facultatif)', '', { titre: 'Confirmer le paiement', bouton: 'Confirmer' });
+      if (t === null) return;
+      ref = t;
+    }
     setErreur('');
     const { error } = await supabase.rpc('commande_valider_paiement', { p_paiement: id, p_statut: statut, p_reference: ref || null });
     if (error) return setErreur(messageErreur(error));

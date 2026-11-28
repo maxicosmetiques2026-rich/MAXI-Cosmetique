@@ -15,6 +15,7 @@ import { bip, codeScanne, ScanCamera, useDouchette } from '../Scanner';
 import { useSession } from '../session';
 import { messageErreur, supabase } from '../supabase';
 import { ChoixClient, lireCopieClients, nomClient, type Client, type Situation } from './Clients';
+import { confirmer } from '../Confirmation';
 
 // Caisse rapide : on ouvre la caisse avec un fond, on scanne ou on touche les articles,
 // on encaisse en espèces, TMoney, Flooz, carte ou un mélange, la monnaie est calculée,
@@ -489,7 +490,7 @@ export function Caisse({ lieu }: { lieu: Lieu }) {
             </dl>
             <div className="caisse-actions">
               <button type="button" className="outil-rond" title="Vider le panier" aria-label="Vider le panier" disabled={!panier.length}
-                onClick={() => { if (confirm('Vider le panier ?')) vider(); }}><Icone nom="corbeille" taille={18} /></button>
+                onClick={() => void confirmer('Vider le panier ? Tous les articles seront retirés.', { titre: 'Vider le panier', bouton: 'Oui, vider' }).then((ok) => { if (ok) vider(); })}><Icone nom="corbeille" taille={18} /></button>
               <button type="button" className="bouton" disabled={!panier.length} onClick={mettreEnAttente}><Icone nom="historique" taille={18} /> Attente</button>
               <button type="button" className="bouton bouton-principal caisse-encaisser" disabled={!panier.length} onClick={() => setFenetre('paiement')}>
                 Encaisser {fcfa(Math.max(0, total - (fiche?.s ? pointsAppliques * fiche.s.valeur_point : 0)))} F
@@ -525,7 +526,7 @@ export function Caisse({ lieu }: { lieu: Lieu }) {
                   <span className="rangee-actions">
                     <button className="bouton bouton-petit bouton-principal" onClick={() => reprendre(p)}>Reprendre</button>
                     <button className="outil-rond outil-danger" title={'Supprimer ' + p.nom} aria-label={'Supprimer ' + p.nom}
-                      onClick={() => { if (confirm(`Supprimer « ${p.nom} » ?`)) sauverAttente(attente.filter((x) => x.id !== p.id)); }}><Icone nom="corbeille" taille={16} /></button>
+                      onClick={() => void confirmer(`Supprimer « ${p.nom} » des paniers en attente ?`, { titre: 'Panier en attente', bouton: 'Oui, supprimer' }).then((ok) => { if (ok) sauverAttente(attente.filter((x) => x.id !== p.id)); })}><Icone nom="corbeille" taille={16} /></button>
                   </span>
                 </li>
               ))}

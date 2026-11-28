@@ -41,6 +41,7 @@ import { SectionSauvegarde } from '../Robustesse';
 import { RoutesTransfert } from './Transferts';
 import { ReglesNotifications } from './ReglesNotifications';
 import { chargerReglages } from '../reglages';
+import { confirmer } from '../Confirmation';
 
 // Les paramètres, rangés par catégorie : un onglet par sujet.
 const ONGLETS_PARAMETRES = [
@@ -653,7 +654,7 @@ function PromotionsCategories() {
     await charger();
   }
   async function supprimer(x: PromoCategorie) {
-    if (!confirm(`Supprimer la réduction de ${x.pct} % sur « ${nom(x.categorie_id)} » ?`)) return;
+    if (!(await confirmer(`Supprimer la réduction de ${x.pct} % sur « ${nom(x.categorie_id)} » ?`, { titre: 'Supprimer la réduction', bouton: 'Oui, supprimer' }))) return;
     const { error } = await supabase.rpc('supprimer_promo_categorie', { p_id: x.id });
     if (error) return setErreur(messageErreur(error));
     await charger();
