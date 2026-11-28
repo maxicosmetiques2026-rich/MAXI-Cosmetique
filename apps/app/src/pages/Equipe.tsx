@@ -88,7 +88,7 @@ export function Equipe() {
   const synthese = useMemo(() => {
     const actifs = visibles.filter((m) => m.actif);
     const nb = (r: RoleBoutique) => actifs.filter((m) => m.affectations.some((a) => a.role === r && (!filtreBoutique || a.boutique_id === filtreBoutique))).length;
-    return { comptes: visibles.length, actifs: actifs.length, inactifs: visibles.length - actifs.length, gerant: nb('gerant'), superviseur: nb('superviseur'),
+    return { comptes: actifs.length, actifs: actifs.length, inactifs: visibles.length - actifs.length, gerant: nb('gerant'), superviseur: nb('superviseur'),
       lecture: actifs.filter((m) => m.role === 'employe' && m.affectations.length > 0 && m.affectations.every((a) => a.role === 'superviseur')).length,
       directrice: filtreBoutique ? 0 : actifs.filter((m) => m.role === 'super_admin').length };
   }, [visibles, filtreBoutique]);
@@ -130,9 +130,8 @@ export function Equipe() {
       </div>
 
       <section className="kpis equipe-kpis" aria-label="Synthèse des comptes">
-        <div className="kpi"><span className="kpi-titre"><Icone nom="equipe" taille={16} /> Comptes</span><span className="kpi-valeur">{synthese.comptes}</span></div>
-        <button className="kpi kpi-bouton" onClick={() => setVoirInactifs(false)}><span className="kpi-titre"><Icone nom="pointage" taille={16} /> Actifs</span><span className="kpi-valeur">{synthese.actifs}</span></button>
-        <button className={'kpi kpi-bouton' + (synthese.inactifs ? ' kpi-alerte' : '')} onClick={() => setVoirInactifs(true)}><span className="kpi-titre"><Icone nom="fermer" taille={16} /> Inactifs</span><span className="kpi-valeur">{synthese.inactifs}</span></button>
+        <button className="kpi kpi-bouton" onClick={() => setVoirInactifs(false)} title="Comptes en service"><span className="kpi-titre"><Icone nom="equipe" taille={16} /> Comptes actifs</span><span className="kpi-valeur">{synthese.comptes}</span></button>
+        <button className="kpi kpi-bouton" onClick={() => setVoirInactifs(true)} title="Supprimés ou désactivés : plus aucun accès, leur historique reste"><span className="kpi-titre"><Icone nom="fermer" taille={16} /> Supprimés ou désactivés</span><span className="kpi-valeur">{synthese.inactifs}</span></button>
         <div className="kpi"><span className="kpi-titre"><Icone nom="cadenas" taille={16} /> Lecture seule</span><span className="kpi-valeur">{synthese.lecture}</span></div>
         <div className="kpi"><span className="kpi-titre"><Icone nom="boutiques" taille={16} /> Gérantes</span><span className="kpi-valeur">{synthese.gerant}</span></div>
         {!filtreBoutique && <div className="kpi"><span className="kpi-titre"><Icone nom="compte" taille={16} /> Direction</span><span className="kpi-valeur">{synthese.directrice}</span></div>}
@@ -162,7 +161,7 @@ export function Equipe() {
         {synthese.inactifs > 0 && (
           <label className="case">
             <input type="checkbox" checked={voirInactifs} onChange={(e) => setVoirInactifs(e.target.checked)} />
-            Voir les comptes désactivés
+            Voir les comptes supprimés ou désactivés
           </label>
         )}
       </div>
