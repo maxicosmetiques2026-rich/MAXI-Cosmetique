@@ -67,7 +67,7 @@ export function Connexion() {
           </button>
         </form>
         <p className="discret petit" style={{ textAlign: 'center' }}>
-          Pas de compte ou mot de passe oublié : demandez à votre gérant. Les comptes sont créés par l’équipe.
+          Pas de compte ou mot de passe oublié : adressez-vous à la direction. Les comptes sont créés par la direction.
         </p>
         <div className="enseignes-bandeau" aria-label="Enseignes du groupe">
           <Logo enseigne="maxi" />
