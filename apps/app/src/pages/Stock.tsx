@@ -280,19 +280,24 @@ export function Stock({ lieu }: { lieu: Lieu }) {
                 <option value="faible">Stock faible</option>
             <option value="indisponibles">Retirés de la vente</option>{voitMarges && <option value="marge">Marge faible ou négative</option>}<option value="rupture">En rupture</option>
               </select></label>
+            {/* Catégories déjà créées (et leurs sous-catégories), avec le nombre de produits. */}
+            {!!categories.length && <label className="champ"><span className="sr">Catégorie</span>
+              <select value={categorie} onChange={(e) => setCategorie(e.target.value)} aria-label="Catégorie">
+                <option value="">Toutes les catégories ({produits.length})</option>
+                {parents.map((c) => {
+                  const sous = categories.filter((x) => x.parent_id === c.id);
+                  const n = produits.filter((pr) => pr.categorie_id === c.id || sous.some((x) => x.id === pr.categorie_id)).length;
+                  return [
+                    <option key={c.id} value={c.id}>{c.nom} ({n})</option>,
+                    ...sous.map((x) => <option key={x.id} value={x.id}>{'\u00a0\u00a0\u00a0↳ '}{x.nom} ({produits.filter((pr) => pr.categorie_id === x.id).length})</option>),
+                  ];
+                })}
+              </select></label>}
             {!!marques.length && <label className="champ"><span className="sr">Marque</span>
               <select value={marque} onChange={(e) => setMarque(e.target.value)} aria-label="Marque">
                 <option value="">Toutes les marques</option>{marques.map((m) => <option key={m} value={m}>{m}</option>)}
               </select></label>}
           </div>
-          {!!parents.length && (
-            <div className="puces-categories" role="group" aria-label="Catégories">
-              <button className="puce-categorie" aria-pressed={!categorie} onClick={() => setCategorie('')}>Toutes</button>
-              {parents.map((c) => (
-                <button key={c.id} className="puce-categorie" aria-pressed={categorie === c.id} onClick={() => setCategorie(categorie === c.id ? '' : c.id)}>{c.nom}</button>
-              ))}
-            </div>
-          )}
 
           {!produits.length ? (
             <div className="vide">
