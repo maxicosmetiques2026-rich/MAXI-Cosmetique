@@ -217,7 +217,8 @@ export function Stock({ lieu }: { lieu: Lieu }) {
       {copieDu && <p className="alerte alerte-hors-ligne" role="status"><Icone nom="alerte" taille={16} /> Hors connexion : stock tel qu’il était le {new Date(copieDu).toLocaleString('fr-FR')}. Réceptions, comptages et pertes sont gardés sur cet appareil et partiront au retour du réseau.</p>}
       {formulaire === 'categorie' && <Fenetre titre="Nouvelle catégorie" icone="ajouter" fermer={() => setFormulaire(null)}><FormCategorie parents={parents} fermer={() => setFormulaire(null)} apres={charger} /></Fenetre>}
       {formulaire === 'produit' && <Fenetre titre="Nouveau produit" icone="stock" fermer={() => setFormulaire(null)}><FormProduit categories={categories} chemin={cheminCategorie} fermer={() => setFormulaire(null)} apres={charger} /></Fenetre>}
-      {edition && <Fenetre titre="Modifier le produit" icone="crayon" fermer={() => setEdition(null)}><FormProduit produit={edition} categories={categories} chemin={cheminCategorie} fermer={() => setEdition(null)} apres={charger} /></Fenetre>}
+      {edition && <Fenetre titre="Modifier le produit" icone="crayon" fermer={() => setEdition(null)}><FormProduit produit={edition} categories={categories} chemin={cheminCategorie} fermer={() => setEdition(null)} apres={charger}
+        stockIci={peutGererStock && !edition.est_pack ? { lieu, quantite: qte(edition.id) } : undefined} /></Fenetre>}
       {recu && <FenetreRecu venteId={recu} fermer={() => setRecu(null)} />}
       {formPack && <FormPack pack={formPack === 'nouveau' ? undefined : formPack} produits={produits} categories={categories} chemin={cheminCategorie}
         voitMarges={voitMarges} fermer={() => setFormPack(null)} apres={charger} />}
@@ -662,8 +663,10 @@ function FormCategorie({ parents, fermer, apres }: { parents: Categorie[]; ferme
   );
 }
 
-export function FormProduit({ produit, categories, chemin, fermer, apres, codeInitial, nomInitial, categorieInitiale, surCree }: {
+export function FormProduit({ produit, categories, chemin, fermer, apres, codeInitial, nomInitial, categorieInitiale, surCree, stockIci }: {
   produit?: Produit; categories: Categorie[]; chemin: (id: string) => string; fermer: () => void; apres: () => Promise<void>;
+  /** Modification : corriger aussi la quantité en stock dans ce lieu (mouvement tracé avec son motif). */
+  stockIci?: { lieu: Lieu; quantite: number };
   /** Code scanné à la réception : le produit se crée avec ce code. */ codeInitial?: string;
   /** Catégorie choisie pour tout un arrivage (par exemple « Parfums »). */ categorieInitiale?: string;
   /** Nom tapé à la réception sans résultat. */ nomInitial?: string;
@@ -677,6 +680,9 @@ export function FormProduit({ produit, categories, chemin, fermer, apres, codeIn
     reference: produit?.reference ?? '', description: produit?.description ?? '', fournisseur: produit?.fournisseur_id ?? '',
   });
   const [photo, setPhoto] = useState<File | null>(null);
+  const [quantite, setQuantite] = useState(stockIci ? String(stockIci.quantite) : '');
+  const [motifStock, setMotifStock] = useState('');
+  const stockChange = !!stockIci && quantite.trim() !== '' && Number(quantite) !== stockIci.quantite;
   const { fournisseurs } = useFournisseurs();
   const saisitAchat = useSession().profil?.role === 'super_admin';
   const fixePrix = ['super_admin', 'responsable_enseigne'].includes(useSession().profil?.role ?? '');
@@ -695,6 +701,8 @@ export function FormProduit({ produit, categories, chemin, fermer, apres, codeIn
     if (f.code && !/^[0-9]{8,14}$/.test(f.code.replace(/\s/g, ''))) return setErreur('Le code-barres fait 8 à 14 chiffres (ou laissez vide : un code sera créé).');
     if (f.reference && !/^[A-Za-z0-9._/-]{2,40}$/.test(f.reference.trim())) return setErreur('La référence interne : 2 à 40 lettres, chiffres, points, tirets.');
     if (photo && photo.size > 15 * 1024 * 1024) return setErreur('Photo trop lourde.');
+    if (stockChange && (!Number.isInteger(Number(quantite)) || Number(quantite) < 0)) return setErreur('La quantité en stock est un nombre entier, 0 ou plus.');
+    if (stockChange && motifStock.trim().length < 3) return setErreur('Indiquez pourquoi vous corrigez le stock (ex. erreur de saisie à l’arrivage).');
     setEnvoi(true); setErreur('');
     const { data: idProduit, error } = await supabase.rpc('enregistrer_produit', {
       p_id: produit?.id ?? null, p_categorie: categorie, p_nom: f.nom, p_marque: f.marque, p_variante: f.variante, p_code_barres: f.code, p_prix: prix,
@@ -707,8 +715,14 @@ export function FormProduit({ produit, categories, chemin, fermer, apres, codeIn
     catch (e) { setEnvoi(false); return setErreur('Photo non envoyée : ' + (e as Error).message); }
     const d = await supabase.rpc('detailler_produit', { p_produit: idProduit, p_description: f.description, p_reference: f.reference,
       p_fournisseur: f.fournisseur || null, p_photo: chemin });
+    if (d.error) { setEnvoi(false); return setErreur(d.error.code === '23505' ? 'Cette référence interne est déjà utilisée.' : messageErreur(d.error)); }
+    // Correction du stock dans ce lieu : la base calcule l'écart et le trace (motif, auteur, heure).
+    if (stockChange && stockIci) {
+      const st = await supabase.rpc('inventorier', { p_boutique: stockIci.lieu.id, p_lignes: [{ produit_id: idProduit, quantite_comptee: Number(quantite) }],
+        p_motif: 'Correction du stock : ' + motifStock.trim() });
+      if (st.error) { setEnvoi(false); await apres(); return setErreur('Produit enregistré, mais le stock n’a pas été corrigé : ' + messageErreur(st.error)); }
+    }
     setEnvoi(false);
-    if (d.error) return setErreur(d.error.code === '23505' ? 'Cette référence interne est déjà utilisée.' : messageErreur(d.error));
     await apres(); surCree?.(idProduit as string); fermer();
   }
   return (
@@ -726,6 +740,14 @@ export function FormProduit({ produit, categories, chemin, fermer, apres, codeIn
         {saisitAchat && <label className="champ"><span>Prix d’achat (FCFA) <span className="discret">(facultatif, modifiable plus tard)</span></span><input {...champ('achat')} type="number" inputMode="numeric" min={0} /></label>}
         <label className="champ"><span>Prix de vente (FCFA) <span className="discret">{fixePrix ? '(facultatif)' : '(fixé par la direction)'}</span></span><input {...champ('prix')} type="number" inputMode="numeric" min={0} placeholder="À renseigner" disabled={!fixePrix} /></label>
       </div>
+      {stockIci && (
+        <div className="grille-champs">
+          <label className="champ"><span>Stock à {stockIci.lieu.nom} <span className="discret">(actuellement {stockIci.quantite})</span></span>
+            <input type="number" inputMode="numeric" min={0} value={quantite} onChange={(e) => setQuantite(e.target.value)} /></label>
+          {stockChange && <label className="champ"><span>Motif de la correction <span className="requis">*</span></span>
+            <input value={motifStock} onChange={(e) => setMotifStock(e.target.value)} maxLength={140} placeholder="ex. Erreur de quantité à l’arrivage" /></label>}
+        </div>
+      )}
       <div className="grille-champs">
         <label className="champ"><span>Code-barres <span className="discret">(facultatif)</span></span><input {...champ('code')} inputMode="numeric" maxLength={14} /></label>
         <label className="champ"><span>Référence interne (SKU)</span><input {...champ('reference')} maxLength={40} placeholder="ex. NIV-CR-50" /></label>

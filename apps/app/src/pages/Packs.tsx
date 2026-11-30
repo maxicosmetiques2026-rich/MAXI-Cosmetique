@@ -30,6 +30,19 @@ export function ChoixCategorie({ categories, valeur, onChange, chemin, videLibel
   const [erreur, setErreur] = useState('');
   const toutes = [...categories, ...ajoutees.filter((a) => !categories.some((c) => c.id === a.id))];
   const libelle = (id: string) => { const c = toutes.find((x) => x.id === id); const p = c?.parent_id ? toutes.find((x) => x.id === c.parent_id) : null; return p ? `${p.nom} › ${c!.nom}` : c?.nom ?? chemin(id); };
+  // Liste qui s'ouvre au clic et se filtre dès qu'on tape (sans tenir compte des accents ni des majuscules).
+  const [ouvert, setOuvert] = useState(false);
+  const [q, setQ] = useState('');
+  const [actif, setActif] = useState(0);
+  const sansAccent = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const choix = [
+    ...(videLibelle !== undefined ? [{ id: '', texte: videLibelle }] : []),
+    ...toutes.filter((c) => !(videLibelle !== undefined && !c.parent_id && c.nom === 'Sans catégorie'))
+      .map((c) => ({ id: c.id, texte: libelle(c.id) }))
+      .sort((a, b) => a.texte.localeCompare(b.texte, 'fr')),
+  ].filter((c) => !q.trim() || sansAccent(c.texte).includes(sansAccent(q.trim())));
+  const choisir = (id: string) => { onChange(id); setOuvert(false); setQ(''); };
+  const nouvelle = () => { setNom(q.trim()); setCreation(true); setOuvert(false); setQ(''); };
   async function creer() {
     setErreur('');
     if (nom.trim().length < 2) return setErreur('Le nom fait au moins 2 caractères.');
@@ -40,11 +53,35 @@ export function ChoixCategorie({ categories, valeur, onChange, chemin, videLibel
   }
   return (
     <div className="pile-serree" style={{ gap: 8 }}>
-      <select className="choix-categorie" value={valeur} onChange={(e) => { if (e.target.value === "__nouvelle") setCreation(true); else onChange(e.target.value); }}>
-        {videLibelle !== undefined && <option value="">{videLibelle}</option>}
-        {toutes.filter((c) => !(videLibelle !== undefined && !c.parent_id && c.nom === 'Sans catégorie')).map((c) => <option key={c.id} value={c.id}>{libelle(c.id)}</option>)}
-        <option value="__nouvelle">＋ Créer une catégorie…</option>
-      </select>
+      <div className="combo-categorie" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) { setOuvert(false); setQ(''); } }}>
+        <input className="choix-categorie" role="combobox" aria-expanded={ouvert} aria-autocomplete="list" aria-label="Catégorie"
+          value={ouvert ? q : (valeur ? libelle(valeur) : (videLibelle ?? ''))}
+          placeholder={valeur ? libelle(valeur) : 'Tapez pour chercher une catégorie'}
+          onFocus={() => { setOuvert(true); setActif(0); }} onClick={() => setOuvert(true)}
+          onChange={(e) => { setQ(e.target.value); setOuvert(true); setActif(0); }}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown') { e.preventDefault(); setOuvert(true); setActif((i) => Math.min(i + 1, choix.length)); }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); setActif((i) => Math.max(i - 1, 0)); }
+            else if (e.key === 'Enter' && ouvert) { e.preventDefault(); if (actif < choix.length) choisir(choix[actif].id); else nouvelle(); }
+            else if (e.key === 'Escape') { setOuvert(false); setQ(''); }
+          }} />
+        <span className="combo-fleche" aria-hidden="true">▾</span>
+        {ouvert && (
+          <ul className="combo-liste" role="listbox">
+            {choix.map((c, i) => (
+              <li key={c.id || 'vide'}>
+                <button type="button" role="option" aria-selected={c.id === valeur} className={'combo-option' + (i === actif ? ' actif' : '') + (c.id === valeur ? ' choisi' : '')}
+                  onMouseDown={(e) => e.preventDefault()} onClick={() => choisir(c.id)}>{c.texte}{c.id === valeur ? ' ✓' : ''}</button>
+              </li>
+            ))}
+            {!choix.length && <li className="combo-vide">Aucune catégorie « {q.trim()} »</li>}
+            <li>
+              <button type="button" className={'combo-option combo-creer' + (actif === choix.length ? ' actif' : '')} onMouseDown={(e) => e.preventDefault()} onClick={nouvelle}>
+                ＋ Créer {q.trim() ? `« ${q.trim()} »` : 'une catégorie'}…</button>
+            </li>
+          </ul>
+        )}
+      </div>
       {creation && (
         <div className="creation-categorie">
           <input value={nom} onChange={(e) => setNom(e.target.value)} maxLength={60} placeholder="Nom de la catégorie (ex. Soins du visage)" aria-label="Nom de la nouvelle catégorie" autoFocus
