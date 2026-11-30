@@ -5090,3 +5090,19 @@ body:has(.voile, .fenetre-voile, .voile-tiroir) .nav-mobile { display: none; }
 .kpi-valeur { font: 600 1.75rem/1.05 var(--police-titre) !important; letter-spacing: -0.02em; color: var(--ink) !important; font-variant-numeric: lining-nums tabular-nums !important; }
 .kpi-alerte .kpi-valeur { color: var(--err) !important; }
 .kpi-module-fort .kpi-valeur, .kpi-fort .kpi-valeur { color: #fff !important; }
+
+/* Paramètres : les boutons secondaires (Enregistrer, Ajouter, Modifier…) se voient sur les cartes claires.
+   Contour et texte orangés ; grisés (rien à enregistrer), ils restent lisibles. */
+.pile:has(> .onglets-parametres) .bouton:not(.bouton-principal):not(.bouton-danger):not(.a-enregistrer),
+.bouton-reglage:not(.a-enregistrer) {
+  color: #a8460b !important; font-weight: 650;
+  border: 1.5px solid color-mix(in srgb, #e8842a 55%, transparent) !important;
+  background: linear-gradient(150deg, #fff, rgb(255 243 228)) !important;
+  box-shadow: 0 6px 14px -10px rgb(160 80 20 / 0.6) !important;
+}
+.pile:has(> .onglets-parametres) .bouton:not(.bouton-principal):not(.bouton-danger):not(.a-enregistrer):hover:not(:disabled),
+.bouton-reglage:not(.a-enregistrer):hover:not(:disabled) { border-color: #c2560f !important; transform: translateY(-1px); }
+.pile:has(> .onglets-parametres) .bouton:disabled, .bouton-reglage:disabled {
+  opacity: 0.78 !important; filter: none !important; color: #8a6a52 !important;
+  border-style: dashed !important; border-color: rgb(194 86 15 / 0.38) !important;
+}
