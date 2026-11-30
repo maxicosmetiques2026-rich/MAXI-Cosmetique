@@ -2023,6 +2023,14 @@ console.log('\nParamètres généraux : ticket, modes de paiement, retours, clô
   const rec = (await db.query('select colis, numero_document, fournisseur_id from receptions where id = $1', [arr])).rows[0];
   verifier('la réception garde les colis, le bon et le fournisseur', rec?.colis === 'COLIS-A1\nCOLIS-A2' && rec.numero_document === 'BL-900' && rec.fournisseur_id === f[0].id);
   verifier('l’arrivage en cours disparaît après validation', (await db.query('select 1 from arrivages where id = $1', [arr])).rows.length === 0);
+  // L'enregistrement automatique qui arrive juste après la validation ne recrée pas l'arrivage.
+  await un(U.gerantA, `select enregistrer_arrivage($1::jsonb) as id`, [JSON.stringify({ id: arr, boutique: bA, fournisseur_nom: 'Grossiste Bè', lignes: [{ produit_id: nouveau, quantite: 12 }] })]);
+  verifier('un arrivage déjà validé n’est pas recréé par l’enregistrement automatique', (await db.query('select 1 from arrivages where id = $1', [arr])).rows.length === 0);
+  // Brouillon recréé avant la correction, revalidé par un autre compte : ni erreur, ni stock en double.
+  await db.query(`insert into arrivages (id, boutique_id, lignes, auteur_id) values ($1, $2, $3::jsonb, $4)`, [arr, bA, JSON.stringify([{ produit_id: nouveau, quantite: 12 }]), U.gerantA]);
+  const dbl = (await un(U.admin, 'select valider_arrivage($1) as r', [arr])).r;
+  verifier('revalider un arrivage déjà validé (autre compte) : pas d’erreur, brouillon retiré', dbl === arr && (await db.query('select 1 from arrivages where id = $1', [arr])).rows.length === 0);
+  verifier('… et le stock n’est pas ajouté deux fois', (await db.query('select quantite from stocks where boutique_id = $1 and produit_id = $2', [bA, nouveau])).rows[0]?.quantite === 12);
   verifier('produit créé à la volée : rangé dans « Sans catégorie », prix de vente fixé', (await db.query('select categorie_id, prix_vente from produits where id = $1', [nouveau])).rows[0].categorie_id === sansCat
     && (await db.query('select prix_vente from produits where id = $1', [nouveau])).rows[0].prix_vente === 1500);
   await refuse('une vendeuse ne change pas le prix de vente', U.vendeurA, 'select definir_prix_vente($1, 10)', [nouveau]);

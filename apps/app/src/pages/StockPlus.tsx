@@ -341,13 +341,18 @@ export function FormReception({ lieu, produits: produitsLieu, fermer, apres, arr
 
   // Les articles scannés sont gardés sur le serveur au fil de l'eau : on peut fermer et reprendre plus tard.
   const premier = useRef(true);
+  // Validation ou abandon lancés : plus aucun enregistrement automatique (il recréerait l'arrivage).
+  const termine = useRef(false);
+  const minuterie = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => {
-    if (etape === 'colis') return;
+    if (etape === 'colis' || termine.current) return;
     if (premier.current) { premier.current = false; return; }
     const t = setTimeout(() => {
+      if (termine.current) return;
       void supabase.rpc('enregistrer_arrivage', { p: { ...entete(), lignes: versServeur(lignes) } })
         .then(({ error }) => setEtat(error ? 'Pas de connexion : les articles restent sur cet écran.' : 'Enregistré'));
     }, 900);
+    minuterie.current = t;
     return () => clearTimeout(t);
   }, [lignes, etape]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -387,13 +392,14 @@ export function FormReception({ lieu, produits: produitsLieu, fermer, apres, arr
       paiement = { total: tot, paye, mode: modePaiement, echeance: regle === 'tout' ? null : echeance || null, compte: saisitAchat && paye > 0 ? compte || null : null };
     }
     setEnvoi(true);
+    termine.current = true; clearTimeout(minuterie.current);
     // Prix de vente changés pendant la réception.
     if (peutPrix) {
       for (const l of lignes) {
         const p = produit(l.pid); const n = l.prix === '' ? null : lireMontant(l.prix);
         if (p && n !== null && n !== p.prix_vente && !p.est_pack) {
           const { error } = await supabase.rpc('definir_prix_vente', { p_produit: p.id, p_prix: n });
-          if (error) { setEnvoi(false); return setErreur(`${nomProduit(p)} : ${messageErreur(error)}`); }
+          if (error) { setEnvoi(false); termine.current = false; return setErreur(`${nomProduit(p)} : ${messageErreur(error)}`); }
         }
       }
     }
@@ -406,16 +412,17 @@ export function FormReception({ lieu, produits: produitsLieu, fermer, apres, arr
       if (r.erreur) return setErreur(r.erreur);
       return apres();
     }
-    if (s.error) { setEnvoi(false); return setErreur(messageErreur(s.error)); }
+    if (s.error) { setEnvoi(false); termine.current = false; return setErreur(messageErreur(s.error)); }
     const { error } = await supabase.rpc('valider_arrivage', { p_id: id.current, p_paiement: paiement });
     setEnvoi(false);
-    if (error) return setErreur(messageErreur(error));
+    if (error) { termine.current = false; return setErreur(messageErreur(error)); }
     try { localStorage.removeItem(cleCategorie); } catch { /* */ }
     await apres();
   }
 
   async function abandonner() {
     if (!(await confirmer('Abandonner cet arrivage ? Les articles scannés ne seront pas ajoutés au stock.', { titre: 'Abandonner l’arrivage', bouton: 'Oui, abandonner' }))) return;
+    termine.current = true; clearTimeout(minuterie.current);
     await supabase.rpc('abandonner_arrivage', { p_id: id.current });
     await apres();
   }
