@@ -6,23 +6,44 @@
    Verre fumé à filet doré pour les surfaces, or métallique réservé aux actions
    et aux chiffres qui comptent. Outil de travail : lisibilité d'abord. */
 
-/* ---- Police unique, hébergée par l'app (licence OFL, dossier polices/) ---- */
+/* ---- Polices hébergées par l'app (licence OFL, dossier polices/) ----
+   Textes : Plus Jakarta Sans, moderne et lisible même en petit.
+   Titres : Playfair Display, élégante, aux traits plus solides que la Bodoni. */
 @font-face {
-  font-family: "Bodoni Moda"; font-style: normal; font-display: swap; font-weight: 400 900;
-  src: url("./polices/bodoni-moda-latin-wght-normal.woff2") format("woff2-variations");
+  font-family: "Plus Jakarta Sans"; font-style: normal; font-display: swap; font-weight: 200 800;
+  src: url("./polices/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2-variations");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: "Bodoni Moda"; font-style: normal; font-display: swap; font-weight: 400 900;
-  src: url("./polices/bodoni-moda-latin-ext-wght-normal.woff2") format("woff2-variations");
+  font-family: "Plus Jakarta Sans"; font-style: normal; font-display: swap; font-weight: 200 800;
+  src: url("./polices/plus-jakarta-sans-latin-ext-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Playfair Display"; font-style: normal; font-display: swap; font-weight: 400 900;
+  src: url("./polices/playfair-display-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Playfair Display"; font-style: normal; font-display: swap; font-weight: 400 900;
+  src: url("./polices/playfair-display-latin-ext-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Playfair Display"; font-style: italic; font-display: swap; font-weight: 400 900;
+  src: url("./polices/playfair-display-latin-wght-italic.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Playfair Display"; font-style: italic; font-display: swap; font-weight: 400 900;
+  src: url("./polices/playfair-display-latin-ext-wght-italic.woff2") format("woff2-variations");
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
 /* ---- Jetons : thème clair (porcelaine) ---- */
 :root {
-  --police: "Bodoni Moda", "Bodoni MT", Didot, Georgia, serif;
-  /* Une seule police dans toute l’app (choix de l’utilisateur) : Bodoni Moda partout. */
-  --police-titre: var(--police);
+  --police: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --police-titre: "Playfair Display", Georgia, "Times New Roman", serif;
 
   --bg: #ffffff;
   /* Le fond : un dégradé du blanc (en haut) vers l'or (en bas à droite). */
