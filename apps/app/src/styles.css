@@ -5086,6 +5086,7 @@ body:has(.voile, .fenetre-voile, .voile-tiroir) .nav-mobile { display: none; }
 .stock-filtres .champ > select:has(option:checked:not(:first-child)) { color: #a8460b; background-color: rgb(232 132 42 / 0.12) !important; }
 
 /* Chiffres des KPI : même style que les tuiles du haut (or, Playfair, chiffres alignés). */
-.kpi-valeur { font: 600 1.75rem/1.05 var(--police-titre) !important; letter-spacing: -0.02em; color: var(--or) !important; font-variant-numeric: lining-nums tabular-nums; }
+/* « font » en !important remet les chiffres en bas de casse : on rétablit les chiffres alignés, comme sur les tuiles. */
+.kpi-valeur { font: 600 1.75rem/1.05 var(--police-titre) !important; letter-spacing: -0.02em; color: var(--or) !important; font-variant-numeric: lining-nums tabular-nums !important; }
 .kpi-alerte .kpi-valeur { color: var(--err) !important; }
 .kpi-module-fort .kpi-valeur, .kpi-fort .kpi-valeur { color: #fff !important; }
