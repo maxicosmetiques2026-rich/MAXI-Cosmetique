@@ -5106,3 +5106,13 @@ body:has(.voile, .fenetre-voile, .voile-tiroir) .nav-mobile { display: none; }
   opacity: 0.78 !important; filter: none !important; color: #8a6a52 !important;
   border-style: dashed !important; border-color: rgb(194 86 15 / 0.38) !important;
 }
+
+/* Noms de la marque et des boutiques : police de titre (Playfair Display), plus stylée. */
+.marque-posee-nom { font-family: var(--police-titre) !important; font-weight: 600; letter-spacing: 0.005em; }
+.marque-posee-nom em { font-style: italic !important; }
+.marque-posee-sous { font-family: var(--police-titre) !important; font-weight: 600; letter-spacing: 0.05em; }
+.tiroir-marque .marque-posee-sous { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.2; }
+.titre-boutique { font-family: var(--police-titre) !important; font-weight: 600; letter-spacing: 0.005em; }
+.menu-boutique-titre > span:first-child { font-family: var(--police-titre) !important; font-weight: 600; }
+.nom-boutique { font-family: var(--police-titre) !important; font-weight: 600; font-size: 1.05em; }
+.carte-boutique-nom, .enseigne-nom { font-family: var(--police-titre) !important; }

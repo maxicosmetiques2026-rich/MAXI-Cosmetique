@@ -94,7 +94,7 @@ export function Boutiques() {
             {miennes.map(({ b, role }) => (
               <li key={b.id} className="ligne">
                 <div className="ligne-principal">
-                  <span className="ligne-titre">{b.nom}</span>
+                  <span className="ligne-titre nom-boutique">{b.nom}</span>
                   <span className="discret petit">{[LIBELLE_ROLE[role], b.ville, b.adresse, b.horaires, b.telephone].filter(Boolean).join(' · ')}</span>
                 </div>
                 <span className={'etat ' + (b.actif ? 'etat-ouvert' : 'etat-ferme')}>{b.actif ? 'Ouverte' : 'Fermée'}</span>
@@ -152,7 +152,7 @@ export function Boutiques() {
             <li className="ligne-reglage">
               <div className="ligne">
                 <div className="ligne-principal">
-                  <span className="ligne-titre">{b.nom}</span>
+                  <span className="ligne-titre nom-boutique">{b.nom}</span>
                   <span className="discret petit">{[b.ville, b.adresse, b.telephone].filter(Boolean).join(' · ') || 'Pas d’adresse'}</span>
                 </div>
                 <span className="code">{b.code}</span>
@@ -182,7 +182,7 @@ export function Boutiques() {
                 <li key={b.id} className="ligne-reglage">
                   <div className="ligne">
                     <div className="ligne-principal">
-                      <span className="ligne-titre">{b.nom}</span>
+                      <span className="ligne-titre nom-boutique">{b.nom}</span>
                       <span className="discret petit">{[b.ville, b.adresse, b.telephone].filter(Boolean).join(' · ') || 'Pas d’adresse'}</span>
                     </div>
                     <span className="code">{b.code}</span>
