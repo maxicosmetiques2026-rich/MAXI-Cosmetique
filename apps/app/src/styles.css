@@ -5141,3 +5141,16 @@ body:has(.voile, .fenetre-voile, .voile-tiroir) .nav-mobile { display: none; }
   .actions-stock .bouton { padding: 8px 4px 7px !important; font-size: 0.7rem !important; }
   .actions-stock .bouton svg { width: 28px !important; height: 28px !important; padding: 6px !important; }
 }
+
+/* Actions du stock, encore plus compactes : petites pastilles en ligne (icône + libellé). */
+.actions-stock { display: flex !important; flex-wrap: wrap; gap: 6px !important; }
+.actions-stock .bouton {
+  flex: 0 0 auto !important; flex-direction: row !important; gap: 6px !important; width: auto !important;
+  padding: 4px 11px 4px 4px !important; border-radius: 999px !important; font-size: 0.76rem !important; white-space: nowrap !important;
+}
+.actions-stock .bouton svg { width: 24px !important; height: 24px !important; padding: 5px !important; border-radius: 999px !important; }
+@media (max-width: 959px) {
+  .actions-stock { gap: 5px !important; }
+  .actions-stock .bouton { padding: 3px 9px 3px 3px !important; font-size: 0.72rem !important; }
+  .actions-stock .bouton svg { width: 22px !important; height: 22px !important; padding: 4px !important; }
+}
