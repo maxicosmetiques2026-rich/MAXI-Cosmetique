@@ -5121,3 +5121,23 @@ body:has(.voile, .fenetre-voile, .voile-tiroir) .nav-mobile { display: none; }
 .champ-quantite.cout-a-saisir { box-shadow: inset 0 0 0 1.5px rgb(194 86 15 / 0.55) !important; background: rgb(255 244 232) !important; }
 .champ-quantite.cout-a-saisir::placeholder { color: #c2560f; opacity: 0.85; }
 .recap-sans-cout { color: #a8460b; font-weight: 700; }
+
+/* Actions du stock : tuiles compactes (icône au-dessus, libellé court), toutes sur une rangée
+   sur ordinateur, trois par rangée sur téléphone. */
+.actions-stock { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)) !important; gap: 8px !important; }
+.actions-stock .bouton {
+  flex-direction: column !important; justify-content: center !important; align-items: center !important; gap: 5px !important;
+  min-height: 0 !important; height: auto !important; padding: 9px 6px 8px !important; border-radius: 16px !important;
+  font-size: 0.74rem !important; font-weight: 650 !important; line-height: 1.15 !important; text-align: center; white-space: normal !important;
+  transition: transform 140ms var(--ease-out), box-shadow 200ms var(--ease-out);
+}
+.actions-stock .bouton svg { width: 32px !important; height: 32px !important; padding: 7px !important; border-radius: 11px !important;
+  color: #fff !important; background: linear-gradient(140deg, #e8842a, #c2560f) !important; box-shadow: 0 6px 12px -8px rgb(160 70 10 / 0.9); }
+.actions-stock .bouton:hover { transform: translateY(-2px); }
+.actions-stock .bouton:active { transform: scale(0.96); }
+.actions-stock .bouton-principal { grid-column: auto !important; }
+@media (max-width: 959px) {
+  .actions-stock { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 6px !important; }
+  .actions-stock .bouton { padding: 8px 4px 7px !important; font-size: 0.7rem !important; }
+  .actions-stock .bouton svg { width: 28px !important; height: 28px !important; padding: 6px !important; }
+}
