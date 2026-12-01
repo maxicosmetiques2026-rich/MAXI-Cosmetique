@@ -335,6 +335,8 @@ export function FormReception({ lieu, produits: produitsLieu, fermer, apres, arr
   const maj = (cle: number, c: Partial<LigneRec>) => setLignes((ls) => ls.map((l) => (l.cle === cle ? { ...l, ...c } : l)));
   const total = lignes.reduce((s, l) => s + lireMontant(l.cout) * l.quantite, 0);
   const unites = lignes.reduce((s, l) => s + l.quantite, 0);
+  // Lignes sans coût d'achat : elles comptent 0 F dans le total, on le signale.
+  const sansCout = lignes.filter((l) => lireMontant(l.cout) <= 0).length;
   const versServeur = (ls: LigneRec[]) => ls.map((l) => ({ produit_id: l.pid, quantite: l.quantite, cout_unitaire: !saisitAchat || l.cout === '' ? null : lireMontant(l.cout),
     lot: l.lot || null, peremption: l.peremption || null, prix: l.prix === '' ? null : lireMontant(l.prix) }));
   const entete = () => ({ id: id.current, boutique: lieu.id, fournisseur_nom: fournisseurNom.trim() || null, numero, colis, date, commentaire });
@@ -508,7 +510,9 @@ export function FormReception({ lieu, produits: produitsLieu, fermer, apres, arr
   return (
     <Fenetre titre="Arrivage : articles" sousTitre={`${lieu.nom} · étape 2 sur 3${fournisseurNom ? ` · ${fournisseurNom}` : ''}${numero ? ` · ${numero}` : ''}${nbColis ? ` · ${nbColis} colis` : ''}`} icone="stock" fermer={fermer} large
       pied={<>{erreur && <p className="alerte alerte-erreur fenetre-erreur" role="alert">{erreur}</p>}
-        <span className="discret petit pied-recap">{unites} unité{unites > 1 ? 's' : ''}{saisitAchat ? ` · ${fcfa(total)} FCFA` : ''}{etat ? ` · ${etat}` : ''}</span>
+        <span className="discret petit pied-recap">{unites} unité{unites > 1 ? 's' : ''}{saisitAchat ? ` · coût d’achat ${fcfa(total)} FCFA` : ''}
+          {saisitAchat && sansCout > 0 && <strong className="recap-sans-cout"> · {sansCout} ligne{sansCout > 1 ? 's' : ''} sans coût (comptée{sansCout > 1 ? 's' : ''} 0 F)</strong>}
+          {etat ? ` · ${etat}` : ''}</span>
         <button type="button" className="bouton" onClick={() => void abandonner()} title="Supprimer cet arrivage">Abandonner</button>
         <button type="button" className="bouton" onClick={() => setEtape('colis')}>Modifier le colis</button>
         <button type="button" className="bouton" onClick={fermer}>Continuer plus tard</button>
@@ -525,7 +529,7 @@ export function FormReception({ lieu, produits: produitsLieu, fermer, apres, arr
                 <span className="ligne-op-nom">{p ? nomProduit(p) : 'Produit'}{p && p.prix_vente === 0 && !l.prix ? <small className="attention"> · prix à renseigner</small> : null}</span>
                 <input type="number" className="champ-quantite" min={1} inputMode="numeric" value={l.quantite} onChange={(e) => maj(l.cle, { quantite: Math.floor(Number(e.target.value)) })} aria-label="Quantité" />
                 <input type="text" className="champ-quantite" inputMode="numeric" value={l.prix} placeholder="·" disabled={!peutPrix} onChange={(e) => maj(l.cle, { prix: e.target.value })} aria-label="Prix de vente" />
-                <input type="text" className="champ-quantite" inputMode="numeric" value={saisitAchat ? l.cout : ''} placeholder={saisitAchat ? '0' : '·'} disabled={!saisitAchat}
+                <input type="text" className={'champ-quantite' + (saisitAchat && lireMontant(l.cout) <= 0 ? ' cout-a-saisir' : '')} inputMode="numeric" value={saisitAchat ? l.cout : ''} placeholder={saisitAchat ? 'Coût ?' : '·'} disabled={!saisitAchat}
                   title={saisitAchat ? undefined : 'Réservé à la directrice et à l’assistante'} onChange={(e) => maj(l.cle, { cout: e.target.value })} aria-label="Coût d’achat unitaire" />
                 <input className="champ-quantite champ-lot" value={l.lot} maxLength={60} placeholder="Lot" onChange={(e) => maj(l.cle, { lot: e.target.value })} aria-label="Numéro de lot" />
                 <input type="date" className="champ-date champ-peremption" value={l.peremption} onChange={(e) => maj(l.cle, { peremption: e.target.value })} aria-label="Date de péremption" />

@@ -5116,3 +5116,8 @@ body:has(.voile, .fenetre-voile, .voile-tiroir) .nav-mobile { display: none; }
 .menu-boutique-titre > span:first-child { font-family: var(--police-titre) !important; font-weight: 600; }
 .nom-boutique { font-family: var(--police-titre) !important; font-weight: 600; font-size: 1.05em; }
 .carte-boutique-nom, .enseigne-nom { font-family: var(--police-titre) !important; }
+
+/* Arrivage : coût d'achat manquant bien visible ; le résumé le compte. */
+.champ-quantite.cout-a-saisir { box-shadow: inset 0 0 0 1.5px rgb(194 86 15 / 0.55) !important; background: rgb(255 244 232) !important; }
+.champ-quantite.cout-a-saisir::placeholder { color: #c2560f; opacity: 0.85; }
+.recap-sans-cout { color: #a8460b; font-weight: 700; }
