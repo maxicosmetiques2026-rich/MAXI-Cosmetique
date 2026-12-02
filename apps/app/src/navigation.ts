@@ -43,7 +43,7 @@ const DIRECTRICE: Role[] = ['super_admin'];
 export const ENTREES: Entree[] = [
   { chemin: '/', libelle: 'Accueil', icone: 'accueil', roles: TOUS },
   // Les trois modules du groupe, ouverts depuis l'accueil.
-  { chemin: '/enseignes', libelle: 'Boutiques', icone: 'boutiques', roles: TOUS, horsDock: true },
+  { chemin: '/enseignes', libelle: 'Boutiques et magasins', court: 'Boutiques', icone: 'boutiques', roles: TOUS, horsDock: true },
   { chemin: '/depenses', libelle: 'E-Dépenses', icone: 'argent', roles: [...DIRECTRICE, 'responsable_enseigne', 'gerant', 'comptable'], horsDock: true },
   { chemin: '/rh', libelle: 'Ressources humaines', court: 'RH', icone: 'equipe', roles: [...DIRECTRICE, 'responsable_enseigne', 'gerant'], horsDock: true },
   { chemin: '/site', libelle: 'Site web', icone: 'monde', roles: ['super_admin', 'responsable_enseigne'], horsDock: true },
@@ -171,7 +171,7 @@ export type ModuleId = 'boutiques' | 'depenses' | 'rh' | 'site';
 // Les modules sont rangés par pôle dans la barre latérale (« Espaces de gestion »).
 export const POLES = ['Commerce', 'Finances', 'Personnel', 'Communication'] as const;
 export const MODULES_GROUPE: { id: ModuleId; chemin: string; nom: string; icone: string; pole: typeof POLES[number] }[] = [
-  { id: 'boutiques', chemin: '/enseignes', nom: 'Boutiques', icone: 'boutiques', pole: 'Commerce' },
+  { id: 'boutiques', chemin: '/enseignes', nom: 'Boutiques et magasins', icone: 'boutiques', pole: 'Commerce' },
   { id: 'depenses', chemin: '/depenses', nom: 'E-Dépenses', icone: 'argent', pole: 'Finances' },
   { id: 'rh', chemin: '/rh', nom: 'Ressources humaines', icone: 'equipe', pole: 'Personnel' },
   { id: 'site', chemin: '/site', nom: 'Site web', icone: 'monde', pole: 'Communication' },

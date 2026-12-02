@@ -14,7 +14,7 @@ import { BandeauBienvenue } from '../Bienvenue';
 interface Module { chemin: string; nom: string; description: string; icone: string; teinte: string }
 
 const MODULES: Module[] = [
-  { chemin: '/enseignes', nom: 'Boutiques', description: 'Enseignes, boutiques, magasins, ventes et stock', icone: 'boutiques', teinte: TEINTES.boutiques },
+  { chemin: '/enseignes', nom: 'Boutiques et magasins', description: 'Enseignes, boutiques, magasins, ventes et stock', icone: 'boutiques', teinte: TEINTES.boutiques },
   { chemin: '/depenses', nom: 'E-Dépenses', description: 'Dépenses, factures, banque, caisses et budgets', icone: 'argent', teinte: TEINTES.depenses },
   { chemin: '/rh', nom: 'Ressources humaines', description: 'Employés, présences, congés, avances et paie', icone: 'equipe', teinte: TEINTES.rh },
   { chemin: '/site', nom: 'Site web', description: 'Boutique en ligne, commandes, publications et statistiques', icone: 'monde', teinte: TEINTES.site },

@@ -92,7 +92,7 @@ export function Coquille({ chemin, titre, boutique = null, children }: { chemin:
   const parent = chemin === '/' ? null
     : boutique && chemin !== accueilBoutique ? { chemin: accueilBoutique!, libelle: boutique.nom }
     : boutique && enseigneIci ? { chemin: cheminEnseigne(enseigneIci.id), libelle: enseigneIci.nom }
-    : boutique || chemin.startsWith('/enseigne/') ? { chemin: '/enseignes', libelle: 'Boutiques' }
+    : boutique || chemin.startsWith('/enseigne/') ? { chemin: '/enseignes', libelle: 'Boutiques et magasins' }
     : chemin.startsWith('/depenses/') ? { chemin: '/depenses', libelle: 'E-Dépenses' }
     : chemin.startsWith('/rh/') ? { chemin: '/rh', libelle: 'Ressources humaines' }
     : chemin.startsWith('/site/') ? { chemin: '/site', libelle: 'Site web' }
