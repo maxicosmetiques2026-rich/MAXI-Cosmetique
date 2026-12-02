@@ -5179,3 +5179,16 @@ button.bouton.bouton-payer.bouton-payer { background: linear-gradient(140deg, #2
   .entete .entete-logo-rond { display: none !important; }
   .entete .nom-appli { font-size: 0.98rem !important; }
 }
+
+/* Stock sur téléphone : le nom du produit prend toute la largeur (plus de mots coupés),
+   marge, quantité et boutons passent sur une seconde ligne. */
+@media (max-width: 600px) {
+  .ligne.ligne-produit { display: flex !important; flex-wrap: wrap; align-items: center; row-gap: 6px; column-gap: 10px; }
+  .ligne-produit .ligne-principal { flex: 1 1 calc(100% - 60px); min-width: 0; }
+  .ligne-produit .ligne-titre { overflow-wrap: break-word; word-break: normal; hyphens: manual; line-height: 1.25; }
+  .ligne-produit .ligne-principal .discret { white-space: normal; overflow: visible; text-overflow: clip; }
+  .ligne-produit > .puce-marge, .ligne-produit > .etat { margin-left: 54px; }
+  .ligne-produit > .puce-marge ~ .quantite { margin-left: 0; }
+  .ligne-produit > .quantite:nth-child(3) { margin-left: 54px; }
+  .ligne-produit .ligne-produit-actions { margin-left: auto; }
+}
