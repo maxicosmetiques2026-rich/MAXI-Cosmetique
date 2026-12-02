@@ -107,7 +107,7 @@ export function Coquille({ chemin, titre, boutique = null, children }: { chemin:
         .map((e) => ({ chemin: e!.chemin, libelle: e!.court ?? e!.libelle, icone: e!.icone }));
     }
     const onglets = module === 'depenses' ? ONGLETS_DEPENSES : module === 'rh' ? ONGLETS_RH : module === 'site' ? ONGLETS_SITE : null;
-    if (onglets) return onglets.filter((o) => !o.directrice || estDirectrice).slice(0, 4);
+    if (onglets) return onglets.filter((o) => !o.directrice || estDirectrice).slice(0, 4).map((o) => ({ chemin: o.chemin, libelle: o.court ?? o.libelle, icone: o.icone }));
     return ['/', '/enseignes', '/messages', '/tableau', '/compte'].map((c) => entree(c)).filter(Boolean).slice(0, 4)
       .map((e) => ({ chemin: e!.chemin, libelle: e!.court ?? e!.libelle, icone: e!.icone }));
   })();

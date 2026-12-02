@@ -132,27 +132,27 @@ export function voletsPour(roles: Role[], magasin = false) {
 }
 
 // ---- Onglets des modules ------------------------------------------------------
-export interface Onglet { chemin: string; libelle: string; icone: string; directrice?: boolean }
+export interface Onglet { chemin: string; libelle: string; icone: string; directrice?: boolean; /** Libellé court pour la barre du téléphone. */ court?: string }
 
 export const ONGLETS_DEPENSES: Onglet[] = [
-  { chemin: '/depenses', libelle: 'Tableau de bord', icone: 'tableau' },
+  { chemin: '/depenses', libelle: 'Tableau de bord', court: 'Tableau', icone: 'tableau' },
   { chemin: '/depenses/depenses', libelle: 'Dépenses', icone: 'argent' },
   { chemin: '/depenses/factures', libelle: 'Factures', icone: 'facture' },
-  { chemin: '/depenses/caisses', libelle: 'Sorties des caisses', icone: 'caisse' },
-  { chemin: '/depenses/tresorerie', libelle: 'Banque et caisses', icone: 'banque', directrice: true },
+  { chemin: '/depenses/caisses', libelle: 'Sorties des caisses', court: 'Caisses', icone: 'caisse' },
+  { chemin: '/depenses/tresorerie', libelle: 'Banque et caisses', court: 'Banque', icone: 'banque', directrice: true },
   { chemin: '/depenses/budgets', libelle: 'Budgets', icone: 'budget' },
 ];
 
 export const ONGLETS_SITE: Onglet[] = [
-  { chemin: '/site', libelle: 'Tableau de bord', icone: 'tableau' },
+  { chemin: '/site', libelle: 'Tableau de bord', court: 'Tableau', icone: 'tableau' },
   { chemin: '/site/commandes', libelle: 'Commandes', icone: 'facture' },
-  { chemin: '/site/produits', libelle: 'Produits en ligne', icone: 'stock' },
-  { chemin: '/site/vitrine', libelle: 'Boutiques et catégories', icone: 'boutiques' },
-  { chemin: '/site/reglages', libelle: 'Réglages du site', icone: 'reglages' },
+  { chemin: '/site/produits', libelle: 'Produits en ligne', court: 'Produits', icone: 'stock' },
+  { chemin: '/site/vitrine', libelle: 'Boutiques et catégories', court: 'Vitrine', icone: 'boutiques' },
+  { chemin: '/site/reglages', libelle: 'Réglages du site', court: 'Réglages', icone: 'reglages' },
 ];
 
 export const ONGLETS_RH: Onglet[] = [
-  { chemin: '/rh', libelle: 'Tableau de bord', icone: 'tableau' },
+  { chemin: '/rh', libelle: 'Tableau de bord', court: 'Tableau', icone: 'tableau' },
   { chemin: '/rh/employes', libelle: 'Employés', icone: 'equipe' },
   { chemin: '/rh/presences', libelle: 'Présences', icone: 'pointage' },
   { chemin: '/rh/conges', libelle: 'Congés', icone: 'calendrier' },
