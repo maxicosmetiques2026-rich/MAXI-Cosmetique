@@ -51,7 +51,7 @@ export function Stock({ lieu }: { lieu: Lieu }) {
   const [erreur, setErreur] = useState('');
   const [recherche, setRecherche] = useState('');
   const [categorie, setCategorie] = useState<string>('');
-  const [dispo, setDispo] = useState<'tous' | 'stock' | 'rupture' | 'faible' | 'marge' | 'indisponibles'>(lieu.magasin_general ? 'stock' : 'tous');
+  const [dispo, setDispo] = useState<'tous' | 'stock' | 'rupture' | 'faible' | 'marge' | 'indisponibles'>('stock');   // Par défaut : seulement ce qui est en stock ici.
   const [marque, setMarque] = useState('');
   const [onglet, setOnglet] = useState<'produits' | 'mouvements' | 'receptions' | 'inventaires' | 'alertes' | 'fournisseurs' | 'pertes'>('produits');
   const [reception, setReception] = useState(false);
