@@ -256,6 +256,7 @@ export function FenetreRecu({ venteId, fermer, donnees }: { venteId: string; fer
         </div>
         {!r && !erreur && <p className="discret" aria-busy="true">Préparation du reçu…</p>}
         {r && <div className="zone-impression"><Ticket r={r} /></div>}
+        {r && <p className="discret petit recu-note">La vente est déjà enregistrée : imprimer le ticket est facultatif.</p>}
         {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}
         {etat && <p className="alerte alerte-succes" role="status">{etat}</p>}
         {r && (
@@ -263,6 +264,8 @@ export function FenetreRecu({ venteId, fermer, donnees }: { venteId: string; fer
             {/* L'impression part sur la petite imprimante à tickets branchée au PC. */}
             <button className="bouton bouton-principal" onClick={() => window.print()} autoFocus><Icone nom="caisse" taille={18} /> Imprimer</button>
             <button className="bouton" onClick={partager}><Icone nom="sortie" taille={18} /> Partager</button>
+            {/* Imprimante absente ou en panne : la vente est déjà enregistrée, on ferme sans imprimer. */}
+            <button className="bouton bouton-sans-impression" onClick={fermer}><Icone nom="fermer" taille={18} /> Ne pas imprimer</button>
           </div>
         )}
       </div>

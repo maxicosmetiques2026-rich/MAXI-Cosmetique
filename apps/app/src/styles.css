@@ -2689,7 +2689,7 @@ body { background: var(--fond-degrade) !important; background-attachment: fixed 
 /* Dessins au trait éparpillés, fixes, très discrets */
 body::after {
   content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%221200%22%20height%3D%22800%22%20viewBox%3D%220%200%201200%20800%22%20fill%3D%22none%22%20stroke%3D%22%23c9a36a%22%20stroke-width%3D%221.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20opacity%3D%220.55%22%3E%3Cpath%20transform%3D%22translate%28120%20150%29%20scale%281.4%29%22%20d%3D%22M0%20-10l3%207%207%203-7%203-3%207-3-7-7-3%207-3z%22%2F%3E%3Cpath%20transform%3D%22translate%281080%20110%29%20scale%281.4%29%22%20d%3D%22M-8%20-2l8-9%208%209-8%2011z%20M-8%20-2h16%22%2F%3E%3Cpath%20transform%3D%22translate%281110%20470%29%20scale%281.4%29%22%20d%3D%22M0%208s-9-5.5-9-11a5%205%200%200%201%209-3%205%205%200%200%201%209%203c0%205.5-9%2011-9%2011z%22%2F%3E%3Cpath%20transform%3D%22translate%2890%20560%29%20scale%281.4%29%22%20d%3D%22M0%20-9a9%209%200%201%200%20.01%200zM-3%20-2h.01M3%20-2h.01M-4%203q4%204%208%200%22%2F%3E%3Cpath%20transform%3D%22translate%28980%20640%29%20scale%281.4%29%22%20d%3D%22M0%20-5a5%205%200%201%200%20.01%200zM0%20-11v3M0%208v3M-11%200h3M8%200h3M-8%20-8l2%202M6%206l2%202M8%20-8l-2%202M-6%206l-2%202%22%2F%3E%3Cpath%20transform%3D%22translate%28300%20760%29%20scale%281.4%29%22%20d%3D%22M0%20-8a3%203%200%201%200%20.01%200zM-6%20-3a3%203%200%201%200%20.01%200zM6%20-3a3%203%200%201%200%20.01%200zM0%200v10%22%2F%3E%3Cpath%20transform%3D%22translate%28640%2040%29%20scale%281.4%29%22%20d%3D%22M-6%20-10h12l3%205-9%2013-9-13z%22%2F%3E%3Cpath%20transform%3D%22translate%28760%20360%29%20scale%281.4%29%22%20d%3D%22M0%20-10l2.6%206.2%206.6.5-5%204.4%201.6%206.5L0%204.1-5.8%207.6l1.6-6.5-5-4.4%206.6-.5z%22%2F%3E%3Cpath%20transform%3D%22translate%28420%20300%29%20scale%281.4%29%22%20d%3D%22M-4%2010v-12a4%204%200%200%201%208%200v12zM-2%20-2v-6h4v6%22%2F%3E%3C%2Fsvg%3E") center / cover no-repeat;
+  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%221200%22%20height%3D%22800%22%20viewBox%3D%220%200%201200%20800%22%20fill%3D%22none%22%20stroke%3D%22%23FF7A00%22%20stroke-width%3D%221.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20opacity%3D%220.55%22%3E%3Cpath%20transform%3D%22translate%28120%20150%29%20scale%281.4%29%22%20d%3D%22M0%20-10l3%207%207%203-7%203-3%207-3-7-7-3%207-3z%22%2F%3E%3Cpath%20transform%3D%22translate%281080%20110%29%20scale%281.4%29%22%20d%3D%22M-8%20-2l8-9%208%209-8%2011z%20M-8%20-2h16%22%2F%3E%3Cpath%20transform%3D%22translate%281110%20470%29%20scale%281.4%29%22%20d%3D%22M0%208s-9-5.5-9-11a5%205%200%200%201%209-3%205%205%200%200%201%209%203c0%205.5-9%2011-9%2011z%22%2F%3E%3Cpath%20transform%3D%22translate%2890%20560%29%20scale%281.4%29%22%20d%3D%22M0%20-9a9%209%200%201%200%20.01%200zM-3%20-2h.01M3%20-2h.01M-4%203q4%204%208%200%22%2F%3E%3Cpath%20transform%3D%22translate%28980%20640%29%20scale%281.4%29%22%20d%3D%22M0%20-5a5%205%200%201%200%20.01%200zM0%20-11v3M0%208v3M-11%200h3M8%200h3M-8%20-8l2%202M6%206l2%202M8%20-8l-2%202M-6%206l-2%202%22%2F%3E%3Cpath%20transform%3D%22translate%28300%20760%29%20scale%281.4%29%22%20d%3D%22M0%20-8a3%203%200%201%200%20.01%200zM-6%20-3a3%203%200%201%200%20.01%200zM6%20-3a3%203%200%201%200%20.01%200zM0%200v10%22%2F%3E%3Cpath%20transform%3D%22translate%28640%2040%29%20scale%281.4%29%22%20d%3D%22M-6%20-10h12l3%205-9%2013-9-13z%22%2F%3E%3Cpath%20transform%3D%22translate%28760%20360%29%20scale%281.4%29%22%20d%3D%22M0%20-10l2.6%206.2%206.6.5-5%204.4%201.6%206.5L0%204.1-5.8%207.6l1.6-6.5-5-4.4%206.6-.5z%22%2F%3E%3Cpath%20transform%3D%22translate%28420%20300%29%20scale%281.4%29%22%20d%3D%22M-4%2010v-12a4%204%200%200%201%208%200v12zM-2%20-2v-6h4v6%22%2F%3E%3C%2Fsvg%3E") center / cover no-repeat;
 }
 :root[data-theme="sombre"] body::after { opacity: 0.35; }
 
@@ -3768,7 +3768,7 @@ body::before { opacity: 0.06 !important; }
    Fond de beauté animé : vrais produits dessinés au trait, qui flottent
    ===================================================================== */
 body::after { display: none !important; }
-.fond-beaute { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; color: #c98443; }
+.fond-beaute { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; color: #FF7A00; }
 .fb-produit {
   position: absolute; transform: translate(-50%, -50%) rotate(var(--r)); opacity: .5;
   animation: fb-flotter var(--d) ease-in-out var(--a) infinite alternate;
@@ -5207,3 +5207,44 @@ button.bouton.bouton-payer.bouton-payer { background: linear-gradient(140deg, #2
 :root[data-theme="sombre"] { --or: #FF9A3D; --or-vif: #FF8A1A; --orange: #FF8A1A; }
 .bouton-principal { background: #FF7A00 !important; border-color: transparent !important; color: #fff !important; font-weight: 700; }
 .bouton-principal:hover:not(:disabled) { background: #F06E00 !important; }
+
+
+/* ======================================================================
+   Orange pur : le fond et tous les boutons (verre dépoli orange)
+   ====================================================================== */
+:root, :root[data-theme="clair"] {
+  --fond-degrade:
+    radial-gradient(38% 42% at 4% 8%, rgb(255 122 0 / 0.20), transparent 72%),
+    radial-gradient(34% 40% at 84% 12%, rgb(255 170 90 / 0.22), transparent 72%),
+    radial-gradient(44% 48% at 96% 92%, rgb(255 122 0 / 0.22), transparent 72%),
+    radial-gradient(36% 40% at 16% 96%, rgb(255 176 102 / 0.22), transparent 72%),
+    radial-gradient(30% 30% at 55% 55%, rgb(255 248 240 / 0.7), transparent 75%),
+    linear-gradient(160deg, #FFFBF6 0%, #FFF2E4 50%, #FFE6CC 100%);
+}
+:root[data-theme="sombre"] {
+  --fond-degrade:
+    radial-gradient(38% 42% at 4% 8%, rgb(255 122 0 / 0.16), transparent 72%),
+    radial-gradient(42% 46% at 96% 92%, rgb(255 122 0 / 0.14), transparent 72%),
+    linear-gradient(160deg, #15110D 0%, #1B140E 55%, #261910 100%);
+}
+:root[data-theme="sombre"] body::after { opacity: 0.25; }
+
+/* Tous les boutons : orange pur en verre dépoli (sauf Supprimer en rouge et Payer en vert). */
+:is(button, a, label).bouton:not(.bouton-danger):not(.bouton-payer) {
+  color: #fff !important; font-weight: 700;
+  background: linear-gradient(155deg, rgb(255 150 50 / 0.90) 0%, rgb(255 122 0 / 0.88) 55%, rgb(240 106 0 / 0.90) 100%) !important;
+  border: 1px solid rgb(255 255 255 / 0.45) !important; border-style: solid !important;
+  -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), inset 0 -1px 0 rgb(160 60 0 / 0.18), 0 8px 18px -10px rgb(255 122 0 / 0.75) !important;
+  text-shadow: 0 1px 1px rgb(120 45 0 / 0.25);
+}
+:is(button, a, label).bouton:not(.bouton-danger):not(.bouton-payer) svg { color: #fff !important; }
+:is(button, a, label).bouton:not(.bouton-danger):not(.bouton-payer):hover:not(:disabled) {
+  background: linear-gradient(155deg, rgb(255 140 35 / 0.95), rgb(240 106 0 / 0.95)) !important; transform: translateY(-1px);
+}
+:is(button, a, label).bouton:not(.bouton-danger):not(.bouton-payer):active:not(:disabled) { transform: scale(0.97); }
+:is(button, a, label).bouton:disabled { opacity: 0.5 !important; filter: saturate(0.85) !important; color: #fff !important; }
+/* Tuiles d'actions du stock : la pastille d'icône devient du verre blanc sur l'orange. */
+.actions-stock .bouton svg { background: rgb(255 255 255 / 0.22) !important; box-shadow: none !important; }
+/* Bouton « Ne pas imprimer » du reçu. */
+.recu-note { margin: 0; text-align: center; }
