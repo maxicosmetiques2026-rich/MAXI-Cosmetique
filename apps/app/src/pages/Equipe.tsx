@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { DroitsCompte } from '../Robustesse';
 import { Icone } from '../Icone';
 import { useEnseignes } from '../lieux';
@@ -643,8 +643,12 @@ function Creation({ perimetre, postes, fermer, apres }: {
           <span className="creation-bloc-titre"><Icone nom="cadenas" taille={17} /> Son mot de passe
             <small className="discret">choisi par la personne</small></span>
           <div className="champ-avec-bouton champ-icone"><Icone nom="cadenas" taille={18} />
-            <input type={voirMdp ? 'text' : 'password'} value={motDePasse} onChange={(e) => setMotDePasse(e.target.value)}
-              autoComplete="new-password" aria-label="Mot de passe du nouveau membre" maxLength={72} placeholder="Le mot de passe que la personne vous donne" />
+            {/* Champ texte masqué (et non « mot de passe ») : sinon Safari sur iPhone propose, voire remplit tout seul,
+                un « mot de passe fort » inconnu de la personne, qui ne peut ensuite plus se connecter. */}
+            <input type="text" value={motDePasse} onChange={(e) => setMotDePasse(e.target.value)} name="mdp-membre"
+              autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} data-1p-ignore data-lpignore="true"
+              style={voirMdp ? undefined : ({ WebkitTextSecurity: 'disc' } as CSSProperties)}
+              aria-label="Mot de passe du nouveau membre" maxLength={72} placeholder="Le mot de passe que la personne vous donne" />
             <button type="button" className="bouton-texte" onClick={() => setVoirMdp(!voirMdp)} aria-pressed={voirMdp}>{voirMdp ? 'Masquer' : 'Afficher'}</button>
           </div>
           <small className={motDePasse && manqueMdp.length ? 'erreur-champ' : manqueMdp.length ? 'discret' : 'ok'}>

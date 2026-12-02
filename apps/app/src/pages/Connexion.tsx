@@ -3,7 +3,7 @@ import { SceneBoutique } from '../Bienvenue';
 import { Icone } from '../Icone';
 import { Logo, salutation } from '../Marque';
 import { useSession } from '../session';
-import { configurationManquante } from '../supabase';
+import { configurationManquante, stockageBloque } from '../supabase';
 
 export function Connexion() {
   const { connecter } = useSession();
@@ -39,6 +39,12 @@ export function Connexion() {
           </p>
         )}
 
+        {stockageBloque && (
+          <p className="alerte alerte-attention" role="status">
+            Ce navigateur bloque l’enregistrement de la connexion (navigation privée ou cookies bloqués) : vous serez déconnecté en fermant la page.
+            Sur iPhone : Réglages › Safari › décochez « Bloquer tous les cookies », et quittez la navigation privée.
+          </p>
+        )}
         <form onSubmit={soumettre} className="formulaire" noValidate>
           <label className="champ">
             <span>Identifiant</span>

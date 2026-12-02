@@ -6,8 +6,22 @@ const cle = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 export const configurationManquante = !url || !cle;
 export const DOMAINE_INTERNE = (import.meta.env.VITE_DOMAINE_INTERNE as string | undefined) ?? 'equipe.maxi-cosmetique.app';
 
+// Stockage de la session : sur certains iPhone (navigation privée, « Bloquer tous les cookies »),
+// Safari refuse le stockage local. Sans repli, la connexion se perdait aussitôt et l'app
+// revenait à la page de connexion. On garde alors la session en mémoire et on le signale.
+function stockageDisponible() {
+  try { const k = '__maxi_test__'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return true; } catch { return false; }
+}
+export const stockageBloque = typeof window !== 'undefined' && !stockageDisponible();
+const memoire = new Map<string, string>();
+const stockage = {
+  getItem: (k: string) => { try { return localStorage.getItem(k) ?? memoire.get(k) ?? null; } catch { return memoire.get(k) ?? null; } },
+  setItem: (k: string, v: string) => { memoire.set(k, v); try { localStorage.setItem(k, v); } catch { /* stockage refusé : la mémoire suffit */ } },
+  removeItem: (k: string) => { memoire.delete(k); try { localStorage.removeItem(k); } catch { /* idem */ } },
+};
+
 export const supabase = createClient(url ?? 'http://localhost:54321', cle ?? 'cle-absente', {
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storage: stockage },
 });
 
 /** Rôle global du compte. Un employé tient ses rôles de ses affectations. */
