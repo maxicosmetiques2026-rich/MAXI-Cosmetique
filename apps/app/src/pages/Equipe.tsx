@@ -554,7 +554,7 @@ function Creation({ perimetre, postes, fermer, apres }: {
   return (
     <Feuille titre="Nouveau membre" fermer={fermer}>
       <form className="formulaire creation-membre" onSubmit={soumettre} noValidate>
-        <p className="creation-intro"><Icone nom="cadenas" taille={18} /> Demandez à la personne de choisir son mot de passe, puis saisissez-le <strong>en bas</strong> du formulaire, avant « Créer le compte ».</p>
+        <p className="creation-intro"><Icone nom="cadenas" taille={18} /><span>Le mot de passe choisi par la personne se saisit <strong>en bas</strong> du formulaire.</span></p>
         <label className="champ"><span>Nom complet</span>
           <span className="champ-icone"><Icone nom="compte" taille={18} />
           <input value={nom} onChange={(e) => setNom(e.target.value)} required minLength={2} maxLength={80} autoComplete="off" placeholder="ex. Awa Kodjo" /></span>
