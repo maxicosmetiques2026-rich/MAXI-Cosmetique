@@ -66,7 +66,7 @@ export function SceneBoutique({ ouvert = true }: { ouvert?: boolean }) {
     <svg viewBox="0 0 380 150" width="380" height="150" role="presentation">
       <defs>
         <linearGradient id="sc-mur" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fffaf0" /><stop offset="1" stopColor="#f8ece2" /></linearGradient>
-        <linearGradient id="sc-or" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f8c58f" /><stop offset="1" stopColor="#d9661a" /></linearGradient>
+        <linearGradient id="sc-or" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f8c58f" /><stop offset="1" stopColor="#FF7A00" /></linearGradient>
         <linearGradient id="sc-vitre" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffffff" stopOpacity=".95" /><stop offset="1" stopColor="#fbeee4" stopOpacity=".75" /></linearGradient>
         <linearGradient id="sc-interieur" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff0e2" /><stop offset="1" stopColor="#f8d2b0" /></linearGradient>
         <clipPath id="sc-cadre"><rect x="0" y="0" width="380" height="150" /></clipPath>
@@ -84,16 +84,16 @@ export function SceneBoutique({ ouvert = true }: { ouvert?: boolean }) {
         <text x="242" y="26.5" textAnchor="middle" fontSize="15" fontWeight="700" fill="#fff" letterSpacing="1" fontFamily="inherit">MAXI <tspan fontStyle="italic" fontWeight="600">Cosmétiques</tspan></text>
         {/* Auvent rayé */}
         {Array.from({ length: 8 }, (_, i) => (
-          <path key={i} d={`M${120 + i * 30.5} 38h30.5v12a15.25 15.25 0 0 1-30.5 0z`} fill={i % 2 ? '#fff' : '#f2a65e'} stroke="#f1d3b8" strokeWidth=".8" />
+          <path key={i} d={`M${120 + i * 30.5} 38h30.5v12a15.25 15.25 0 0 1-30.5 0z`} fill={i % 2 ? '#fff' : '#FFB066'} stroke="#f1d3b8" strokeWidth=".8" />
         ))}
 
         {/* Vitrine */}
         <rect x="132" y="70" width="128" height="62" rx="6" fill="url(#sc-vitre)" stroke="#ecc3a0" />
         <path d="M136 96h120M136 120h120" stroke="#ecc3a0" strokeWidth="1.6" />
         <g>
-          <rect x="142" y="80" width="9" height="16" rx="2.5" fill="#e8a7b5" /><rect x="144" y="76" width="5" height="5" rx="1" fill="#d9661a" />
+          <rect x="142" y="80" width="9" height="16" rx="2.5" fill="#e8a7b5" /><rect x="144" y="76" width="5" height="5" rx="1" fill="#FF7A00" />
           <rect x="156" y="83" width="12" height="13" rx="6" fill="#f8c58f" />
-          <rect x="173" y="78" width="8" height="18" rx="2.5" fill="#c98aa0" /><rect x="174.5" y="74" width="5" height="5" rx="1" fill="#d9661a" />
+          <rect x="173" y="78" width="8" height="18" rx="2.5" fill="#c98aa0" /><rect x="174.5" y="74" width="5" height="5" rx="1" fill="#FF7A00" />
           <circle cx="193" cy="89" r="7" fill="#fff" stroke="#ecc3a0" /><circle cx="193" cy="89" r="3" fill="#e8a7b5" />
           <rect x="206" y="81" width="10" height="15" rx="2.5" fill="#b0566f" />
           <rect x="222" y="85" width="18" height="11" rx="3" fill="#fbe3cf" stroke="#ecc3a0" />
@@ -113,25 +113,25 @@ export function SceneBoutique({ ouvert = true }: { ouvert?: boolean }) {
         {!ouvert && <path d="M282 70h60v66h-60z" fill="#efe4da" stroke="#e2c8b0" />}
         {!ouvert && <path d="M312 70v66M282 103h60" stroke="#e2c8b0" strokeWidth="1.2" />}
         {/* Sur la porte : « Bienvenue », puis une petite plaque accrochée, OUVERT ou FERMÉ */}
-        <text x="323" y="82" textAnchor="middle" fontSize="6.6" fontWeight="700" fontStyle="italic" fill="#c2560f" fontFamily="inherit">Bienvenue</text>
+        <text x="323" y="82" textAnchor="middle" fontSize="6.6" fontWeight="700" fontStyle="italic" fill="#FF7A00" fontFamily="inherit">Bienvenue</text>
         <g className="sc-plaque">
           <path d="M316 94l7 -6 7 6" fill="none" stroke="#8a5a36" strokeWidth=".8" />
           <circle cx="323" cy="87.6" r="1.2" fill="#8a5a36" />
-          <rect x="311.5" y="93.5" width="23" height="8.5" rx="2" fill={ouvert ? '#fff' : '#a3261b'} stroke={ouvert ? '#d9661a' : '#7a1a12'} strokeWidth=".8" />
-          <text x="323" y="99.6" textAnchor="middle" fontSize="4.6" fontWeight="800" letterSpacing=".3" fill={ouvert ? '#c2560f' : '#fff'} fontFamily="inherit">{ouvert ? 'OUVERT' : 'FERMÉ'}</text>
+          <rect x="311.5" y="93.5" width="23" height="8.5" rx="2" fill={ouvert ? '#fff' : '#a3261b'} stroke={ouvert ? '#FF7A00' : '#7a1a12'} strokeWidth=".8" />
+          <text x="323" y="99.6" textAnchor="middle" fontSize="4.6" fontWeight="800" letterSpacing=".3" fill={ouvert ? '#FF7A00' : '#fff'} fontFamily="inherit">{ouvert ? 'OUVERT' : 'FERMÉ'}</text>
         </g>
 
         {ouvert && <>
         {/* Clients qui entrent */}
         <g className="client client-entre client-1"><Client corps="#7a3b69" /></g>
-        <g className="client client-entre client-2"><Client corps="#f2a65e" tete="#5a3b22" /></g>
+        <g className="client client-entre client-2"><Client corps="#FFB066" tete="#5a3b22" /></g>
         {/* Clients qui sortent, un sac MAXI à la main */}
-        <g className="client client-sort client-3"><Client corps="#b0566f" sac="#d9661a" /></g>
+        <g className="client client-sort client-3"><Client corps="#b0566f" sac="#FF7A00" /></g>
         <g className="client client-sort client-4"><Client corps="#3f6b8f" tete="#4a3220" sac="#7a3b69" /></g>
         </>}
 
         {/* Étincelles */}
-        <g className="bv-etincelles" fill="#f2a65e">
+        <g className="bv-etincelles" fill="#FFB066">
           <path d="M356 14l2.2 5 5 2.2-5 2.2-2.2 5-2.2-5-5-2.2 5-2.2z" />
           <path d="M110 40l1.8 4 4 1.8-4 1.8-1.8 4-1.8-4-4-1.8 4-1.8z" />
           <path d="M268 4l1.5 3.4 3.4 1.5-3.4 1.5-1.5 3.4-1.5-3.4-3.4-1.5 3.4-1.5z" />

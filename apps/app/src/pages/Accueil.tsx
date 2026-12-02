@@ -511,7 +511,7 @@ export function Accueil({ vue, boutique, enseigne }: { vue: 'accueil' | 'tableau
           const logoEns = enseigneDe(nomEnseigne);
           const ouvertes = sesBoutiques.filter((b) => b.actif).length;
           return (
-            <div className="enseigne-hero" style={{ ['--accent' as string]: logoEns === 'bazar' ? '#ef7d1a' : logoEns === 'maxi' ? '#c67b5c' : '#e8842a' }}>
+            <div className="enseigne-hero" style={{ ['--accent' as string]: logoEns === 'bazar' ? '#ef7d1a' : logoEns === 'maxi' ? '#c67b5c' : '#FF7A00' }}>
               <span className="enseigne-hero-logo">{logoEns ? <Logo enseigne={logoEns} decoratif /> : <span className="avatar">{nomEnseigne.slice(0, 1)}</span>}</span>
               <div className="enseigne-hero-texte">
                 <span className="enseigne-hero-sur">Enseigne</span>
@@ -678,7 +678,7 @@ function EnseignesAccueil({ d, directrice, apres }: { d: Donnees; directrice: bo
           const ouvrir = () => naviguer(cheminEnseigne(e.id));
           return (
             <article key={e.id} className="carte-enseigne-v2 carte-cliquable"
-              style={{ ['--i' as string]: k, ['--accent' as string]: logo === 'bazar' ? '#ef7d1a' : logo === 'maxi' ? '#c67b5c' : '#e8842a' }}
+              style={{ ['--i' as string]: k, ['--accent' as string]: logo === 'bazar' ? '#ef7d1a' : logo === 'maxi' ? '#c67b5c' : '#FF7A00' }}
               role="link" tabIndex={0} aria-label={`Voir les boutiques ${e.nom}`} onClick={ouvrir}
               onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ouvrir(); } }}>
               {/* Vitrine : le logo posé sur un petit podium, dans un écrin chaud teinté de la couleur de l'enseigne */}

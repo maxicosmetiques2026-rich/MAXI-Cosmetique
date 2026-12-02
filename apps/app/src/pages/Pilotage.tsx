@@ -296,7 +296,7 @@ export function Journal() {
 }
 
 // ---- Volet Pilotage : peu de chiffres, surtout des graphiques ----------------------------
-const COULEURS_PAIEMENT: Record<string, string> = { 'Espèces': '#d9661a', TMoney: '#f2a65e', Flooz: '#7a3b69', 'Mobile Money': '#c98aa0', Carte: '#3f6b8f', 'Crédit': '#a3261b', Avoir: '#0f9b77' };
+const COULEURS_PAIEMENT: Record<string, string> = { 'Espèces': '#FF7A00', TMoney: '#FFB066', Flooz: '#7a3b69', 'Mobile Money': '#c98aa0', Carte: '#3f6b8f', 'Crédit': '#a3261b', Avoir: '#0f9b77' };
 
 /** Anneau : chaque part libellée en clair dans la légende (jamais la couleur seule). */
 function Anneau({ parts, centre, unite = 'FCFA' }: { parts: { nom: string; valeur: number; couleur: string }[]; centre: string; unite?: string }) {
@@ -356,7 +356,7 @@ export function PagePilotage({ lieu }: { lieu?: Lieu }) {
   const s = t.stock;
   const stockParts = [
     { nom: 'Disponibles', valeur: Math.max(0, s.disponibles - s.faibles), couleur: '#0f9b77' },
-    { nom: 'Stock faible', valeur: s.faibles, couleur: '#f2a65e' },
+    { nom: 'Stock faible', valeur: s.faibles, couleur: '#FFB066' },
     { nom: 'En rupture', valeur: s.ruptures, couleur: '#a3261b' },
   ];
   const tuileStock = (

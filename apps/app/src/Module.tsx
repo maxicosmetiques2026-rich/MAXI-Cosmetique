@@ -81,4 +81,4 @@ export function EnteteModule({ teinte, icone, description, chiffres }: {
 
 // Couleurs des modules, choisies pour leur sens : orange (couleur de la marque) pour le commerce,
 // vert émeraude pour l'argent, bleu indigo pour les personnes.
-export const TEINTES = { boutiques: '#e8842a', depenses: '#0f9b77', rh: '#4f5bd5', site: '#c2417a' };
+export const TEINTES = { boutiques: '#FF7A00', depenses: '#0f9b77', rh: '#4f5bd5', site: '#c2417a' };
