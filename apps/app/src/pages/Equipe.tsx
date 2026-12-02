@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type CSSProperties, type For
 import { DroitsCompte } from '../Robustesse';
 import { Icone } from '../Icone';
 import { useEnseignes } from '../lieux';
-import { entreesPour, voletsPour } from '../navigation';
+import { entreesPour, MODULES_GROUPE, voletsPour } from '../navigation';
 import { useSession } from '../session';
 import { problemes } from './NouveauMotDePasse';
 import { confirmer } from '../Confirmation';
@@ -617,23 +617,44 @@ function Creation({ perimetre, postes, fermer, apres }: {
           </section>
         )}
 
-        {direction && modulesDuRole.length > 0 && (
-          <section className="creation-bloc" aria-label="Modules">
-            <span className="creation-bloc-titre"><Icone nom="modules" taille={17} /> Les modules auxquels {type === 'gerante' ? 'elle' : 'il'} a accès
-              <small className="discret">{modulesDuRole.length - modulesOff.size} sur {modulesDuRole.length}</small></span>
-            <div className="acces-modules">
-              {modulesDuRole.map((m) => {
-                const ouvert = !modulesOff.has(m.chemin);
-                return (
-                  <button key={m.chemin} type="button" role="switch" aria-checked={ouvert} className={'acces-module' + (ouvert ? ' actif' : '')} onClick={() => basculerModule(m.chemin)}>
-                    <Icone nom={m.icone as never} taille={16} /><span>{m.libelle}</span><span className="interrupteur-rail"><span /></span>
-                  </button>
-                );
-              })}
-            </div>
-            <small className="discret">Tous sont ouverts par défaut. Touchez un module pour le retirer ; vous pourrez le rendre plus tard depuis sa fiche.</small>
-          </section>
-        )}
+        {direction && (type === 'gerante' || type === 'superviseur') && (() => {
+          // Les grands modules de l'application (E-Dépenses, RH…) d'abord, puis les volets des boutiques.
+          const permis = new Set(modulesDuRole.map((m) => m.chemin));
+          const modulesApp = MODULES_GROUPE.map((m) => ({ ...m, permis: permis.has(m.chemin) || m.chemin === '/enseignes' }));
+          const voletsBoutique = modulesDuRole.filter((m) => !MODULES_GROUPE.some((g) => g.chemin === m.chemin));
+          const interrupteur = (chemin: string, libelle: string, icone: string) => {
+            const ouvert = !modulesOff.has(chemin);
+            return (
+              <button key={chemin} type="button" role="switch" aria-checked={ouvert} className={'acces-module' + (ouvert ? ' actif' : '')} onClick={() => basculerModule(chemin)}>
+                <Icone nom={icone as never} taille={16} /><span>{libelle}</span><span className="interrupteur-rail"><span /></span>
+              </button>
+            );
+          };
+          return (
+            <>
+              <section className="creation-bloc" aria-label="Modules de l'application">
+                <span className="creation-bloc-titre"><Icone nom="modules" taille={17} /> Les modules de l’application
+                  <small className="discret">touchez pour ouvrir ou fermer</small></span>
+                <div className="acces-modules">
+                  {modulesApp.filter((m) => m.permis).map((m) => interrupteur(m.chemin, m.nom, m.icone))}
+                </div>
+                {modulesApp.some((m) => !m.permis) && (
+                  <small className="discret">Hors de ce rôle : {modulesApp.filter((m) => !m.permis).map((m) => m.nom).join(', ')}{type === 'superviseur' ? ' (un superviseur consulte seulement)' : ' (réservé à la direction)'}.</small>
+                )}
+              </section>
+              {voletsBoutique.length > 0 && (
+                <section className="creation-bloc" aria-label="Volets des boutiques">
+                  <span className="creation-bloc-titre"><Icone nom="boutiques" taille={17} /> Les volets dans {type === 'gerante' ? 'ses' : 'ses'} boutiques
+                    <small className="discret">{voletsBoutique.filter((m) => !modulesOff.has(m.chemin)).length} sur {voletsBoutique.length}</small></span>
+                  <div className="acces-modules">
+                    {voletsBoutique.map((m) => interrupteur(m.chemin, m.libelle, m.icone))}
+                  </div>
+                  <small className="discret">Tout est ouvert par défaut. Touchez pour retirer ; vous pourrez le rendre plus tard depuis sa fiche.</small>
+                </section>
+              )}
+            </>
+          );
+        })()}
 
         {(type === 'directrice' || type === 'assistante') && (
           <p className="alerte alerte-attention">{type === 'assistante' ? 'Une assistante a les mêmes droits que la directrice' : 'Une directrice a tous les droits'} sur tout le groupe. À réserver à la direction.</p>
