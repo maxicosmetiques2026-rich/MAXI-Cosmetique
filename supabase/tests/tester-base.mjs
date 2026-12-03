@@ -210,15 +210,16 @@ verifier("une autre boutique ne voit pas les mouvements", (await en(U.gerantB, '
 verifier("une autre boutique ne voit plus le stock de Centre-ville", !(await en(U.vendeurC, 'select * from stock_partout($1)', [creme])).some((l) => l.quantite === 8));
 
 await refuse('un vendeur n\'annule pas une vente', U.vendeurA, `select annuler_vente($1, 'erreur')`, [vente]);
-await refuse('annulation sans motif refusée', U.gerantA, `select annuler_vente($1, '')`, [vente]);
-await en(U.gerantA, `select annuler_vente($1, 'Erreur de produit')`, [vente]);
+await refuse('une gérante n’annule pas une vente (réservé à la direction)', U.gerantA, `select annuler_vente($1, 'erreur')`, [vente]);
+await refuse('annulation sans motif refusée', U.admin, `select annuler_vente($1, '')`, [vente]);
+await en(U.admin, `select annuler_vente($1, 'Erreur de produit')`, [vente]);
 verifier('annulation : le stock revient à 10', (await stockA()) === 10);
 
 const v2 = uuid();
 await vendre(U.vendeurA, v2, 0, 5000);
 const clo = await un(U.gerantA, `select * from cloturer_caisse($1, 4800)`, [bA]);
 verifier('clôture : 5 000 attendus, 4 800 comptés, écart -200', clo.especes_attendues === 5000 && clo.ecart_especes === -200);
-await refuse('on n\'annule plus une vente après la clôture', U.gerantA, `select annuler_vente($1, 'trop tard')`, [v2]);
+await refuse('on n\'annule plus une vente après la clôture', U.admin, `select annuler_vente($1, 'trop tard')`, [v2]);
 try { await db.query('delete from mouvements_stock'); verifier('suppression de mouvement bloquée', false); }
 catch { verifier('suppression de mouvement bloquée, même hors RLS', true); }
 
@@ -814,7 +815,7 @@ console.log('\nStock : fournisseurs, réceptions, lots, inventaires, alertes');
   const vLait = uuid();
   await en(VB, `select enregistrer_vente($1, $2, $3::jsonb, 0, 3000, 0, null, now())`, [vLait, bA, JSON.stringify([{ produit_id: lait, quantite: 3 }])]);
   verifier('FEFO : la vente puise dans le lot qui périme le premier (A : 2, B : 5)', (await lots())[0].quantite_restante === 2 && (await lots())[1].quantite_restante === 5);
-  await en(U.gerantA, `select annuler_vente($1, 'Erreur de caisse')`, [vLait]);
+  await en(U.admin, `select annuler_vente($1, 'Erreur de caisse')`, [vLait]);
   verifier('annulation : les unités reviennent dans le lot A', (await lots())[0].quantite_restante === 5);
 
   // Lot périmé : jamais vendu en premier, retirable
@@ -930,7 +931,7 @@ console.log('\nClients : fichier, crédit, fidélité, retours et avoirs');
   verifier('retour revendable : 2 000 F en avoir, l’article revient en stock', ret.montant === 2000 && (await stockGel()) === avant + 1);
   await refuse('on ne retourne pas plus que ce qui a été vendu', U.gerantA, 'select enregistrer_retour($1::jsonb)',
     [JSON.stringify({ vente: v1.id, motif: 'Encore', mode: 'avoir', lignes: [{ produit_id: gel, quantite: 2 }] })]);
-  await refuse('une vente avec un retour ne s’annule plus en bloc', U.gerantA, `select annuler_vente($1, 'Erreur')`, [v1.id]);
+  await refuse('une vente avec un retour ne s’annule plus en bloc', U.admin, `select annuler_vente($1, 'Erreur')`, [v1.id]);
   // Échange : l'avoir paie l'article suivant.
   await enc(VC, { lignes: [{ produit_id: gel, quantite: 1 }], avoir: 2000, avoir_retour: ret.id });
   verifier('échange : l’avoir est dépensé', (await db.query('select avoir_restant from retours where id = $1', [ret.id])).rows[0].avoir_restant === 0);
@@ -947,7 +948,7 @@ console.log('\nClients : fichier, crédit, fidélité, retours et avoirs');
 
   // Annulation d'une vente à crédit
   const v3 = (await enc(VC, { client_id: cli, lignes: [{ produit_id: gel, quantite: 1 }], credit: 2000 })).r;
-  await en(U.gerantA, `select annuler_vente($1, 'Le client a changé d’avis')`, [v3.id]);
+  await en(U.admin, `select annuler_vente($1, 'Le client a changé d’avis')`, [v3.id]);
   verifier('annulation d’une vente à crédit : la dette disparaît', (await solde(cli)).solde_credit === 0);
   const sit = await solde(cli);
   verifier('situation du client : achats, produits fréquents', sit.nb_achats === 2 && sit.frequents[0]?.produit.startsWith('Gel douche'));
@@ -1683,7 +1684,7 @@ console.log('\nPacks : composition, composants déduits à la vente, coût et ma
   const vp = (await en(U.gerantA, 'select * from ventes_packs($1, $2, $3)', [bA, du, au])).find((x) => x.pack_id === coffret);
   verifier('ventes des packs : 2 coffrets, 24 000 F, marge 6 000 F', vp && Number(vp.unites) === 2 && Number(vp.chiffre_affaires) === 24000 && Number(vp.marge) === 6000);
   verifier('ventes des packs : marge masquée à la vendeuse', (await en(VK, 'select * from ventes_packs($1, $2, $3)', [bA, du, au])).every((x) => x.marge === null));
-  await en(U.gerantA, `select annuler_vente($1, 'Erreur de caisse')`, [v.id]);
+  await en(U.admin, `select annuler_vente($1, 'Erreur de caisse')`, [v.id]);
   verifier('vente annulée : les composants reviennent', (await stock(creme)) === 10 && (await stock(parfum)) === 3 && (await stock(lait)) === 10);
   await refuse('réception d’un pack refusée : ses composants portent le stock', U.gerantA, 'select enregistrer_reception($1::jsonb)', [JSON.stringify({ boutique: bA, lignes: [{ produit_id: coffret, quantite: 5 }] })]);
   await un(U.admin, 'select enregistrer_reception($1::jsonb) as id', [JSON.stringify({ boutique: bA, lignes: [{ produit_id: parfum, quantite: 1, cout_unitaire: 6000 }] })]);
@@ -2113,7 +2114,7 @@ console.log('\nParamètres généraux : ticket, modes de paiement, retours, clô
     await un(U.gerantA, `select encaisser($1::jsonb) as r`, [JSON.stringify({ id, boutique: bA, client_id: cl, lignes: [{ produit_id: savon, quantite: 1 }], especes: prixS })]);
   }
   verifier('3 passages en boutique : 3 points', (await db.query('select public.solde_points($1) as p', [cl])).rows[0].p === 3);
-  await un(U.gerantA, `select annuler_vente($1, 'Erreur de saisie') as x`, [ids[2]]);
+  await un(U.admin, `select annuler_vente($1, 'Erreur de saisie') as x`, [ids[2]]);
   verifier('vente annulée : le point de ce passage est retiré', (await db.query('select public.solde_points($1) as p', [cl])).rows[0].p === 2);
 }
 

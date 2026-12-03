@@ -8,6 +8,7 @@ import { FenetreRecu } from '../Recu';
 import { useSession } from '../session';
 import { messageErreur, supabase } from '../supabase';
 import { FormRetour } from './Clients';
+import { demanderTexte } from '../Confirmation';
 import { exporterCsv, exporterExcel, type Colonne } from '../exports';
 import { estRetire, useDroitsRetires } from '../Robustesse';
 
@@ -18,6 +19,7 @@ interface Vente {
   id: string; numero: number; boutique_id: string; vendeur_id: string; sous_total: number; remise: number; total: number;
   montant_especes: number; montant_mobile: number; reference_mobile: string | null; realisee_le: string; statut: string;
   montant_carte?: number; montant_credit?: number; montant_avoir?: number; operateur_mobile?: string | null; client_nom?: string | null;
+  cloture_id?: string | null; motif_annulation?: string | null;
 }
 const fcfa = (n: number) => new Intl.NumberFormat('fr-FR').format(Math.round(n));
 
@@ -49,7 +51,7 @@ export function Facturation({ lieu }: { lieu?: Lieu }) {
   const charger = useCallback(async () => {
     setVentes(null);
     let q = supabase.from('ventes')
-      .select('id, numero, boutique_id, vendeur_id, sous_total, remise, total, montant_especes, montant_mobile, reference_mobile, realisee_le, statut, montant_carte, montant_credit, montant_avoir, operateur_mobile, client_nom')
+      .select('id, numero, boutique_id, vendeur_id, sous_total, remise, total, montant_especes, montant_mobile, reference_mobile, realisee_le, statut, montant_carte, montant_credit, montant_avoir, operateur_mobile, client_nom, cloture_id, motif_annulation')
       .gte('realisee_le', periode.debut.toISOString()).lt('realisee_le', periode.fin.toISOString())
       .order('realisee_le', { ascending: false }).limit(2000);
     if (lieu) q = q.eq('boutique_id', lieu.id);
@@ -176,6 +178,22 @@ function DetailVente({ vente, ticket, lieu, vendeur, fermer, voirRecu, peutRetou
   vente: Vente; ticket: string; lieu: string; vendeur: string; fermer: () => void; voirRecu: () => void; peutRetour?: boolean; apres?: () => Promise<void>;
 }) {
   const [retour, setRetour] = useState(false);
+  const [erreurAnnul, setErreurAnnul] = useState('');
+  // Annuler une vente : la Directrice et l'Assistante seulement.
+  const peutAnnuler = useSession().profil?.role === 'super_admin';
+  const [annulation, setAnnulation] = useState(false);
+  // Annuler la vente : les articles reviennent en stock ; impossible une fois la caisse clôturée (passer par un retour).
+  async function annuler() {
+    setErreurAnnul('');
+    const motif = await demanderTexte('Motif de l’annulation (obligatoire)', '', { titre: `Annuler la vente ${ticket}`, bouton: 'Annuler la vente', danger: true });
+    if (motif === null) return;
+    if (motif.trim().length < 3) return setErreurAnnul('Indiquez un motif (3 caractères au moins), par exemple « Vente test ».');
+    setAnnulation(true);
+    const { error } = await supabase.rpc('annuler_vente', { p_vente: vente.id, p_motif: motif.trim() });
+    setAnnulation(false);
+    if (error) return setErreurAnnul(messageErreur(error));
+    await apres?.(); fermer();
+  }
   const [lignes, setLignes] = useState<{ nom: string; quantite: number; prix: number }[] | null>(null);
   useEffect(() => {
     void supabase.from('lignes_vente').select('quantite, prix_unitaire, produit:produits(nom, variante)').eq('vente_id', vente.id)
@@ -211,11 +229,19 @@ function DetailVente({ vente, ticket, lieu, vendeur, fermer, voirRecu, peutRetou
             (vente.montant_carte ?? 0) > 0 && 'Carte', (vente.montant_credit ?? 0) > 0 && `Crédit ${fcfa(vente.montant_credit ?? 0)} F`, (vente.montant_avoir ?? 0) > 0 && 'Avoir'].filter(Boolean).join(' + ') || 'Espèces'}</dd></div>
           {vente.client_nom && <div><dt>Client</dt><dd>{vente.client_nom}</dd></div>}
           <div><dt>Statut</dt><dd className={vente.statut !== 'validee' ? 'attention' : ''}>{vente.statut === 'validee' ? 'Payée' : 'Annulée'}</dd></div>
+          {vente.statut !== 'validee' && vente.motif_annulation && <div><dt>Motif</dt><dd>{vente.motif_annulation}</dd></div>}
         </dl>
         <div className="rangee-actions">
           <button className="bouton bouton-principal" onClick={voirRecu}><Icone nom="historique" taille={18} /> Voir la facture et imprimer</button>
           {peutRetour && vente.statut === 'validee' && <button className="bouton" onClick={() => setRetour(true)}><Icone nom="retour" taille={18} /> Retour ou échange</button>}
+          {peutAnnuler && vente.statut === 'validee' && !vente.cloture_id && (
+            <button className="bouton bouton-danger" disabled={annulation} onClick={() => void annuler()}><Icone nom="corbeille" taille={18} /> {annulation ? 'Annulation…' : 'Annuler la vente'}</button>
+          )}
         </div>
+        {peutAnnuler && vente.statut === 'validee' && vente.cloture_id && (
+          <p className="discret petit">Caisse déjà clôturée pour cette vente : elle ne peut plus être annulée. Pour remettre les articles en stock, utilisez « Retour ou échange ».</p>
+        )}
+        {erreurAnnul && <p className="alerte alerte-erreur" role="alert">{erreurAnnul}</p>}
         {retour && <FormRetour venteId={vente.id} ticket={ticket} credit={(vente.montant_credit ?? 0) > 0} fermer={() => setRetour(false)} apres={async () => { await apres?.(); }} />}
       </div>
     </div>
