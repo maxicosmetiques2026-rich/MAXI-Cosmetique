@@ -219,7 +219,13 @@ const v2 = uuid();
 await vendre(U.vendeurA, v2, 0, 5000);
 const clo = await un(U.gerantA, `select * from cloturer_caisse($1, 4800)`, [bA]);
 verifier('clôture : 5 000 attendus, 4 800 comptés, écart -200', clo.especes_attendues === 5000 && clo.ecart_especes === -200);
-await refuse('on n\'annule plus une vente après la clôture', U.admin, `select annuler_vente($1, 'trop tard')`, [v2]);
+await refuse('après la clôture, une gérante n\'annule pas', U.gerantA, `select annuler_vente($1, 'trop tard')`, [v2]);
+// La direction annule même après la clôture ; on revend ensuite pour garder le stock des tests suivants.
+const avantAnnul = Number((await db.query(`select coalesce(sum(quantite), 0) s from mouvements_stock where reference = $1`, [v2])).rows[0].s);
+await en(U.admin, `select annuler_vente($1, 'Vente test')`, [v2]);
+verifier('la direction annule même après la clôture (stock remis)', (await db.query(`select statut from ventes where id = $1`, [v2])).rows[0].statut === 'annulee'
+  && avantAnnul < 0 && Number((await db.query(`select sum(quantite) s from mouvements_stock where reference = $1`, [v2])).rows[0].s) === 0);
+await vendre(U.vendeurA, uuid(), 0, 5000);
 try { await db.query('delete from mouvements_stock'); verifier('suppression de mouvement bloquée', false); }
 catch { verifier('suppression de mouvement bloquée, même hors RLS', true); }
 
@@ -931,7 +937,7 @@ console.log('\nClients : fichier, crédit, fidélité, retours et avoirs');
   verifier('retour revendable : 2 000 F en avoir, l’article revient en stock', ret.montant === 2000 && (await stockGel()) === avant + 1);
   await refuse('on ne retourne pas plus que ce qui a été vendu', U.gerantA, 'select enregistrer_retour($1::jsonb)',
     [JSON.stringify({ vente: v1.id, motif: 'Encore', mode: 'avoir', lignes: [{ produit_id: gel, quantite: 2 }] })]);
-  await refuse('une vente avec un retour ne s’annule plus en bloc', U.admin, `select annuler_vente($1, 'Erreur')`, [v1.id]);
+  await refuse('une gérante n’annule pas une vente avec un retour', U.gerantA, `select annuler_vente($1, 'Erreur')`, [v1.id]);
   // Échange : l'avoir paie l'article suivant.
   await enc(VC, { lignes: [{ produit_id: gel, quantite: 1 }], avoir: 2000, avoir_retour: ret.id });
   verifier('échange : l’avoir est dépensé', (await db.query('select avoir_restant from retours where id = $1', [ret.id])).rows[0].avoir_restant === 0);

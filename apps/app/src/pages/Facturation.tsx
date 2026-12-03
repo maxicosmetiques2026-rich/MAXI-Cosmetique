@@ -234,12 +234,12 @@ function DetailVente({ vente, ticket, lieu, vendeur, fermer, voirRecu, peutRetou
         <div className="rangee-actions">
           <button className="bouton bouton-principal" onClick={voirRecu}><Icone nom="historique" taille={18} /> Voir la facture et imprimer</button>
           {peutRetour && vente.statut === 'validee' && <button className="bouton" onClick={() => setRetour(true)}><Icone nom="retour" taille={18} /> Retour ou échange</button>}
-          {peutAnnuler && vente.statut === 'validee' && !vente.cloture_id && (
+          {peutAnnuler && vente.statut === 'validee' && (
             <button className="bouton bouton-danger" disabled={annulation} onClick={() => void annuler()}><Icone nom="corbeille" taille={18} /> {annulation ? 'Annulation…' : 'Annuler la vente'}</button>
           )}
         </div>
         {peutAnnuler && vente.statut === 'validee' && vente.cloture_id && (
-          <p className="discret petit">Caisse déjà clôturée pour cette vente : elle ne peut plus être annulée. Pour remettre les articles en stock, utilisez « Retour ou échange ».</p>
+          <p className="discret petit">Caisse déjà clôturée : l’annulation remet les articles en stock, mais le rapport de clôture garde ses chiffres.</p>
         )}
         {erreurAnnul && <p className="alerte alerte-erreur" role="alert">{erreurAnnul}</p>}
         {retour && <FormRetour venteId={vente.id} ticket={ticket} credit={(vente.montant_credit ?? 0) > 0} fermer={() => setRetour(false)} apres={async () => { await apres?.(); }} />}
