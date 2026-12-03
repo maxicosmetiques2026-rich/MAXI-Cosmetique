@@ -226,6 +226,17 @@ await en(U.admin, `select annuler_vente($1, 'Vente test')`, [v2]);
 verifier('la direction annule même après la clôture (stock remis)', (await db.query(`select statut from ventes where id = $1`, [v2])).rows[0].statut === 'annulee'
   && avantAnnul < 0 && Number((await db.query(`select sum(quantite) s from mouvements_stock where reference = $1`, [v2])).rows[0].s) === 0);
 await vendre(U.vendeurA, uuid(), 0, 5000);
+// Effacer une vente annulée : réservé à la direction, la vente quitte la base, le stock ne bouge pas.
+await refuse('une gérante n’efface pas une vente annulée', U.gerantA, 'select effacer_vente_annulee($1)', [v2]);
+const stockAvantEff = Number((await db.query('select coalesce(sum(quantite), 0) s from stocks where boutique_id = $1', [bA])).rows[0].s);
+await en(U.admin, 'select effacer_vente_annulee($1)', [v2]);
+verifier('vente annulée effacée par la direction, stock inchangé', (await db.query('select 1 from ventes where id = $1', [v2])).rows.length === 0
+  && Number((await db.query('select coalesce(sum(quantite), 0) s from stocks where boutique_id = $1', [bA])).rows[0].s) === stockAvantEff);
+const vPayee = uuid(); await vendre(U.vendeurA, vPayee, 0, 5000);
+await refuse('une vente non annulée ne s’efface pas', U.admin, 'select effacer_vente_annulee($1)', [vPayee]);
+await en(U.admin, `select annuler_vente($1, 'Vente test')`, [vPayee]);
+await en(U.admin, 'select effacer_vente_annulee($1)', [vPayee]);
+await refuse('ensuite les registres redeviennent inaltérables (vente)', U.admin, 'delete from mouvements_stock where boutique_id = $1', [bA]);
 try { await db.query('delete from mouvements_stock'); verifier('suppression de mouvement bloquée', false); }
 catch { verifier('suppression de mouvement bloquée, même hors RLS', true); }
 

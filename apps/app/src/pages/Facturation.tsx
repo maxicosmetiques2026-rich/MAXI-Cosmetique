@@ -8,7 +8,7 @@ import { FenetreRecu } from '../Recu';
 import { useSession } from '../session';
 import { messageErreur, supabase } from '../supabase';
 import { FormRetour } from './Clients';
-import { demanderTexte } from '../Confirmation';
+import { confirmer, demanderTexte } from '../Confirmation';
 import { exporterCsv, exporterExcel, type Colonne } from '../exports';
 import { estRetire, useDroitsRetires } from '../Robustesse';
 
@@ -194,6 +194,17 @@ function DetailVente({ vente, ticket, lieu, vendeur, fermer, voirRecu, peutRetou
     if (error) return setErreurAnnul(messageErreur(error));
     await apres?.(); fermer();
   }
+  // Effacer une vente annulée (vente test, erreur) : elle quitte la liste, le stock ne bouge pas.
+  async function effacer() {
+    setErreurAnnul('');
+    if (!(await confirmer(`Effacer définitivement le ticket ${ticket} ? Il disparaît de la liste des ventes ; le stock ne change pas. Cette action ne se défait pas.`,
+      { titre: 'Effacer la vente', bouton: 'Oui, effacer' }))) return;
+    setAnnulation(true);
+    const { error } = await supabase.rpc('effacer_vente_annulee', { p_vente: vente.id });
+    setAnnulation(false);
+    if (error) return setErreurAnnul(messageErreur(error));
+    await apres?.(); fermer();
+  }
   const [lignes, setLignes] = useState<{ nom: string; quantite: number; prix: number }[] | null>(null);
   useEffect(() => {
     void supabase.from('lignes_vente').select('quantite, prix_unitaire, produit:produits(nom, variante)').eq('vente_id', vente.id)
@@ -234,6 +245,9 @@ function DetailVente({ vente, ticket, lieu, vendeur, fermer, voirRecu, peutRetou
         <div className="rangee-actions">
           <button className="bouton bouton-principal" onClick={voirRecu}><Icone nom="historique" taille={18} /> Voir la facture et imprimer</button>
           {peutRetour && vente.statut === 'validee' && <button className="bouton" onClick={() => setRetour(true)}><Icone nom="retour" taille={18} /> Retour ou échange</button>}
+          {peutAnnuler && vente.statut === 'annulee' && (
+            <button className="bouton bouton-danger" disabled={annulation} onClick={() => void effacer()}><Icone nom="corbeille" taille={18} /> {annulation ? 'Effacement…' : 'Effacer la vente'}</button>
+          )}
           {peutAnnuler && vente.statut === 'validee' && (
             <button className="bouton bouton-danger" disabled={annulation} onClick={() => void annuler()}><Icone nom="corbeille" taille={18} /> {annulation ? 'Annulation…' : 'Annuler la vente'}</button>
           )}
