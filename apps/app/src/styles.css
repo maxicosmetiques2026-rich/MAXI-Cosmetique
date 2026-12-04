@@ -5352,3 +5352,11 @@ button.bouton.bouton-payer.bouton-payer { background: linear-gradient(140deg, #2
 .champ-horaires { border: 0; padding: 0; margin: 0; display: grid; gap: .5rem; }
 .champ-horaires legend { padding: 0; margin-bottom: .35rem; font-weight: 600; font-size: .9rem; }
 .champ-horaires .champs-heures { display: flex; gap: .75rem; flex-wrap: wrap; }
+
+/* Caisse : vente oubliée la veille */
+.bouton-hier { font-size: .85rem; }
+.bouton-hier.actif { outline: 2px solid var(--accent, #FF7A00); }
+.vente-hier { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin-bottom: .8rem; padding: .6rem .8rem; border-radius: 12px;
+  background: rgba(255, 122, 0, .12); border: 1px solid rgba(255, 122, 0, .45); }
+.vente-hier input[type="time"] { width: auto; min-width: 7rem; }
+.vente-hier .bouton-icone { margin-left: auto; }

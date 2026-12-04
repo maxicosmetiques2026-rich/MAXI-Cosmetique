@@ -619,6 +619,16 @@ function Paiement({ lieu, total: brut, panier, remisePanier, client, telephone, 
   const [erreur, setErreur] = useState('');
   const [envoi, setEnvoi] = useState(false);
   const idVente = useRef(crypto.randomUUID());   // même identifiant si l'envoi est rejoué : jamais de doublon
+  // Vente oubliée la veille : on l'enregistre datée d'hier, à l'heure indiquée (dans les horaires de la boutique).
+  // La base garde aussi l'heure réelle de saisie.
+  const [hier, setHier] = useState(false);
+  const [heureHier, setHeureHier] = useState(() => {
+    const h = lireHoraires(lieu.horaires);
+    if (!h) return '18:00';
+    const f = Number(h.fermeture.slice(0, 2)) * 60 + Number(h.fermeture.slice(3, 5)) - 30;
+    return f > 0 ? `${String(Math.floor(f / 60)).padStart(2, '0')}:${String(f % 60).padStart(2, '0')}` : '18:00';
+  });
+  const dateHier = (() => { const d = new Date(); d.setDate(d.getDate() - 1); const [hh, mm] = heureHier.split(':').map(Number); d.setHours(hh || 0, mm || 0, 0, 0); return d; })();
 
   const e = lireMontant(especes), m = lireMontant(mobile), c = lireMontant(carte);
   const cr = lireMontant(creditS), av = avoir ? Math.min(lireMontant(avoirS), avoir.restant) : 0;
@@ -640,8 +650,9 @@ function Paiement({ lieu, total: brut, panier, remisePanier, client, telephone, 
     if (c > 0 && refCarte.trim().length < 4) { setErreur('Saisissez le numéro d’autorisation de la carte.'); return; }
     if (e > 0 && montantRecu < e) { setErreur('Le montant reçu ne couvre pas la part en espèces.'); return; }
     if (cr > dispoCredit) { setErreur(`Crédit possible pour ce client : ${fcfa(dispoCredit)} FCFA au plus.`); return; }
+    if (hier && !/^\d{2}:\d{2}$/.test(heureHier)) { setErreur('Indiquez l’heure de la vente d’hier.'); return; }
     const payload = {
-      id: idVente.current, boutique: lieu.id, realisee_le: new Date().toISOString(),
+      id: idVente.current, boutique: lieu.id, realisee_le: (hier ? dateHier : new Date()).toISOString(),
       lignes: panier.map((l) => ({ produit_id: l.pid, quantite: l.qte, remise: l.remise })),
       remise_panier: remisePanier, especes: e, mobile: m, operateur: m > 0 ? operateur : null,
       reference_mobile: m > 0 ? refMobile.trim() : null, carte: c, reference_carte: c > 0 ? refCarte.trim() : null,
@@ -652,7 +663,7 @@ function Paiement({ lieu, total: brut, panier, remisePanier, client, telephone, 
     const garder = async () => {
       mettreEnFile({ id: payload.id, boutique: lieu.id, boutique_nom: lieu.nom, creee_le: payload.realisee_le, payload, total });
       const local: DonneesRecu = {
-        numero: 'HL-' + payload.id.slice(0, 8).toUpperCase(), date: new Date(), boutique: lieu.nom, code: lieu.code, enseigne: nomEnseigne, logo: null,
+        numero: 'HL-' + payload.id.slice(0, 8).toUpperCase(), date: new Date(payload.realisee_le), boutique: lieu.nom, code: lieu.code, enseigne: nomEnseigne, logo: null,
         adresse: null, telBoutique: null, caissier: profil?.nom_complet ?? '', client: payload.client_nom, telephone: payload.client_telephone,
         lignes: panier.map((l) => ({ nom: l.nom, quantite: l.qte, prix: l.prix, remise: l.remise })),
         sousTotal: panier.reduce((x, l) => x + l.prix * l.qte, 0), remise: panier.reduce((x, l) => x + l.remise, 0) + remisePanier,
@@ -675,10 +686,20 @@ function Paiement({ lieu, total: brut, panier, remisePanier, client, telephone, 
       pied={<>
         {erreur && <p className="alerte alerte-erreur fenetre-erreur" role="alert">{erreur}</p>}
         <button type="button" className="bouton" onClick={fermer}>Retour</button>
+        <button type="button" className={'bouton bouton-hier' + (hier ? ' actif' : '')} aria-pressed={hier} onClick={() => setHier((x) => !x)}
+          title="Vente oubliée hier : l’enregistrer à la date d’hier"><Icone nom="historique" taille={16} /> Vente d’hier</button>
         <button type="button" className="bouton bouton-principal" disabled={envoi || reste !== 0} onClick={valider}>
-          {envoi ? 'Encaissement…' : 'Valider la vente'}
+          {envoi ? 'Encaissement…' : hier ? 'Enregistrer pour hier' : 'Valider la vente'}
         </button>
       </>}>
+      {hier && (
+        <div className="vente-hier" role="status">
+          <Icone nom="historique" taille={18} />
+          <span>Cette vente sera datée d’<strong>hier, {dateHier.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</strong>, à</span>
+          <input type="time" value={heureHier} onChange={(x) => setHeureHier(x.target.value)} aria-label="Heure de la vente d’hier" />
+          <button type="button" className="bouton-icone" aria-label="Revenir à une vente d’aujourd’hui" title="Revenir à aujourd’hui" onClick={() => setHier(false)}><Icone nom="fermer" taille={16} /></button>
+        </div>
+      )}
       <div className="paiement">
         <div className="puces-categories" role="group" aria-label="Tout payer en">
           <button type="button" className="puce-categorie" onClick={() => tout('especes')}>Tout en espèces</button>

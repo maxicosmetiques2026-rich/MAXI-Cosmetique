@@ -15,11 +15,16 @@ import { estRetire, useDroitsRetires } from '../Robustesse';
 // Facturation : les ventes de la période, leurs indicateurs, le détail de chaque vente,
 // sa facture (reçu) à voir et à imprimer. Une nouvelle vente produit son reçu aussitôt.
 
+/** Vente enregistrée après coup (oubliée la veille, ou envoyée au retour du réseau) : on montre quand elle a été saisie. */
+const saisieTardive = (v: { realisee_le: string; recue_le?: string }) =>
+  v.recue_le && new Date(v.recue_le).getTime() - new Date(v.realisee_le).getTime() > 2 * 3600_000
+    ? `saisie le ${new Date(v.recue_le).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : null;
+
 interface Vente {
   id: string; numero: number; boutique_id: string; vendeur_id: string; sous_total: number; remise: number; total: number;
   montant_especes: number; montant_mobile: number; reference_mobile: string | null; realisee_le: string; statut: string;
   montant_carte?: number; montant_credit?: number; montant_avoir?: number; operateur_mobile?: string | null; client_nom?: string | null;
-  cloture_id?: string | null; motif_annulation?: string | null;
+  cloture_id?: string | null; motif_annulation?: string | null; recue_le?: string;
 }
 const fcfa = (n: number) => new Intl.NumberFormat('fr-FR').format(Math.round(n));
 
@@ -51,7 +56,7 @@ export function Facturation({ lieu }: { lieu?: Lieu }) {
   const charger = useCallback(async () => {
     setVentes(null);
     let q = supabase.from('ventes')
-      .select('id, numero, boutique_id, vendeur_id, sous_total, remise, total, montant_especes, montant_mobile, reference_mobile, realisee_le, statut, montant_carte, montant_credit, montant_avoir, operateur_mobile, client_nom, cloture_id, motif_annulation')
+      .select('id, numero, boutique_id, vendeur_id, sous_total, remise, total, montant_especes, montant_mobile, reference_mobile, realisee_le, recue_le, statut, montant_carte, montant_credit, montant_avoir, operateur_mobile, client_nom, cloture_id, motif_annulation')
       .gte('realisee_le', periode.debut.toISOString()).lt('realisee_le', periode.fin.toISOString())
       .order('realisee_le', { ascending: false }).limit(2000);
     if (lieu) q = q.eq('boutique_id', lieu.id);
@@ -145,7 +150,7 @@ export function Facturation({ lieu }: { lieu?: Lieu }) {
                     !lieu ? nomLieu(v.boutique_id) : null, noms[v.vendeur_id],
                     v.client_nom, [v.montant_especes > 0 && 'Espèces', v.montant_mobile > 0 && (v.operateur_mobile === 'flooz' ? 'Flooz' : v.operateur_mobile === 'tmoney' ? 'TMoney' : 'Mobile Money'),
                       (v.montant_carte ?? 0) > 0 && 'Carte', (v.montant_credit ?? 0) > 0 && 'Crédit', (v.montant_avoir ?? 0) > 0 && 'Avoir'].filter(Boolean).join(' + '),
-                    v.statut !== 'validee' ? 'Annulée' : null,
+                    v.statut !== 'validee' ? 'Annulée' : null, saisieTardive(v),
                   ].filter(Boolean).join(' · ')}</span>
                 </div>
                 <strong className="montant">{fcfa(v.total)} F</strong>
@@ -217,7 +222,7 @@ function DetailVente({ vente, ticket, lieu, vendeur, fermer, voirRecu, peutRetou
         <div className="chat-liste-tete">
           <div className="pile-serree" style={{ gap: 2 }}>
             <strong className="fiche-titre">Ticket {ticket}</strong>
-            <span className="discret petit">{[lieu, vendeur, new Date(vente.realisee_le).toLocaleString('fr-FR')].filter(Boolean).join(' · ')}</span>
+            <span className="discret petit">{[lieu, vendeur, new Date(vente.realisee_le).toLocaleString('fr-FR'), saisieTardive(vente)].filter(Boolean).join(' · ')}</span>
           </div>
           <button className="bouton-icone" aria-label="Fermer" onClick={fermer}><Icone nom="fermer" taille={20} /></button>
         </div>
