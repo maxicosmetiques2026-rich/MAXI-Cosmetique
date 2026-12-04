@@ -29,7 +29,9 @@ export default defineConfig({
           { src: '/icones/icone-512-masquable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      injectManifest: { globPatterns: ['**/*.{js,css,html,png,svg,woff2}'] },
+      // Hors cache de démarrage : les grandes images d'origine du logo (plusieurs Mo, non affichées).
+      injectManifest: { globPatterns: ['**/*.{js,css,html,png,webp,svg,woff2}'],
+        globIgnores: ['**/MAXI1*', '**/MAXI2*', '**/MAXI3*', '**/bazar.jpeg', '**/logo_maxicosmetique*'] },
       devOptions: { enabled: false },
     }),
   ],

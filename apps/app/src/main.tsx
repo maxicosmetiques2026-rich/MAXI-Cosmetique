@@ -1,7 +1,8 @@
-import { StrictMode } from 'react';
+import { StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import { App } from './App';
+import { EcranChargement } from './Marque';
 import { HoteConfirmation } from './Confirmation';
 import { FondBeaute } from './FondBeaute';
 import { FournisseurSession } from './session';
@@ -17,7 +18,7 @@ createRoot(document.getElementById('racine')!).render(
   <StrictMode>
     <FondBeaute />
     <FournisseurSession>
-      <App />
+      <Suspense fallback={<EcranChargement />}><App /></Suspense>
       <HoteConfirmation />
     </FournisseurSession>
   </StrictMode>,

@@ -1,35 +1,41 @@
 // Application : routes du groupe, des enseignes, des boutiques et des magasins.
+import { lazy } from 'react';
 import { Coquille } from './Coquille';
 import { EcranChargement } from './Marque';
 import { useLieux } from './lieux';
 import { autorise, cheminBoutique, entreeDe, lireCheminBoutique, lireCheminEnseigne, naviguer, rolesDansBoutique, useChemin, voletsDuLieu } from './navigation';
-import { Accueil } from './pages/Accueil';
-import { Boutiques } from './pages/Boutiques';
-import { Compte } from './pages/Compte';
-import { Parametres } from './pages/Parametres';
 import { Connexion } from './pages/Connexion';
-import { Equipe } from './pages/Equipe';
-import { Magasins } from './pages/Magasins';
-import { Chat } from './pages/Chat';
-import { Stock } from './pages/Stock';
-import { Recherche } from './pages/Recherche';
-import { Facturation } from './pages/Facturation';
-import { Analyses } from './pages/Analyses';
-import { Transferts } from './pages/Transferts';
-import { TableauMagasin } from './pages/TableauMagasin';
-import { RecapBoutique } from './pages/RecapBoutique';
 import { estOuverteMaintenant, lireHoraires } from './horaires';
 import { NouveauMotDePasse } from './pages/NouveauMotDePasse';
 import { useSession } from './session';
-import { Modules } from './pages/Modules';
-import { DepensesLieu, EDepenses } from './pages/Depenses';
-import { RessourcesHumaines } from './pages/RessourcesHumaines';
-import { Caisse } from './pages/Caisse';
-import { Clients } from './pages/Clients';
-import { Journal, PagePilotage, Rapports } from './pages/Pilotage';
-import { SiteWeb } from './pages/SiteWeb';
-import { CommandesEnLigne } from './pages/CommandesEnLigne';
 import { DROIT_DU_VOLET, estRetire, useDroitsRetires, useModulesRetires } from './Robustesse';
+
+// Écrans chargés à la demande : l'application démarre vite, chaque écran arrive quand on l'ouvre.
+const Accueil = lazy(() => import('./pages/Accueil').then((m) => ({ default: m.Accueil })));
+const Boutiques = lazy(() => import('./pages/Boutiques').then((m) => ({ default: m.Boutiques })));
+const Compte = lazy(() => import('./pages/Compte').then((m) => ({ default: m.Compte })));
+const Parametres = lazy(() => import('./pages/Parametres').then((m) => ({ default: m.Parametres })));
+const Equipe = lazy(() => import('./pages/Equipe').then((m) => ({ default: m.Equipe })));
+const Magasins = lazy(() => import('./pages/Magasins').then((m) => ({ default: m.Magasins })));
+const Chat = lazy(() => import('./pages/Chat').then((m) => ({ default: m.Chat })));
+const Stock = lazy(() => import('./pages/Stock').then((m) => ({ default: m.Stock })));
+const Recherche = lazy(() => import('./pages/Recherche').then((m) => ({ default: m.Recherche })));
+const Facturation = lazy(() => import('./pages/Facturation').then((m) => ({ default: m.Facturation })));
+const Analyses = lazy(() => import('./pages/Analyses').then((m) => ({ default: m.Analyses })));
+const Transferts = lazy(() => import('./pages/Transferts').then((m) => ({ default: m.Transferts })));
+const TableauMagasin = lazy(() => import('./pages/TableauMagasin').then((m) => ({ default: m.TableauMagasin })));
+const RecapBoutique = lazy(() => import('./pages/RecapBoutique').then((m) => ({ default: m.RecapBoutique })));
+const Modules = lazy(() => import('./pages/Modules').then((m) => ({ default: m.Modules })));
+const DepensesLieu = lazy(() => import('./pages/Depenses').then((m) => ({ default: m.DepensesLieu })));
+const EDepenses = lazy(() => import('./pages/Depenses').then((m) => ({ default: m.EDepenses })));
+const RessourcesHumaines = lazy(() => import('./pages/RessourcesHumaines').then((m) => ({ default: m.RessourcesHumaines })));
+const Caisse = lazy(() => import('./pages/Caisse').then((m) => ({ default: m.Caisse })));
+const Clients = lazy(() => import('./pages/Clients').then((m) => ({ default: m.Clients })));
+const Journal = lazy(() => import('./pages/Pilotage').then((m) => ({ default: m.Journal })));
+const PagePilotage = lazy(() => import('./pages/Pilotage').then((m) => ({ default: m.PagePilotage })));
+const Rapports = lazy(() => import('./pages/Pilotage').then((m) => ({ default: m.Rapports })));
+const SiteWeb = lazy(() => import('./pages/SiteWeb').then((m) => ({ default: m.SiteWeb })));
+const CommandesEnLigne = lazy(() => import('./pages/CommandesEnLigne').then((m) => ({ default: m.CommandesEnLigne })));
 
 export function App() {
   const { chargement, session, profil, affectations, roles, refuse, deconnecter } = useSession();

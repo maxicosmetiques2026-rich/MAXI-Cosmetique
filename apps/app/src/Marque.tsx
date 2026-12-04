@@ -67,7 +67,7 @@ export function LogoRond({ taille = 44, className = '' }: { taille?: number; cla
     <span className={'logo-rond ' + className} style={{ '--taille': taille + 'px' } as CSSProperties} aria-hidden="true">
       <span className="logo-rond-anneau" />
       <span className="logo-rond-disque">
-        <img src="/marque/MAXI2.png" alt="" width={taille} height={taille} decoding="async" />
+        <picture><source srcSet="/marque/maxi-logo.webp" type="image/webp" /><img src="/marque/maxi-logo.png" alt="" width={taille} height={taille} decoding="async" /></picture>
       </span>
     </span>
   );

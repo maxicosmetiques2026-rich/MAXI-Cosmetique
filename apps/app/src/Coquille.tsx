@@ -1,6 +1,6 @@
 import type React from 'react';
 // Coquille : entête, barre latérale (générale ou propre au module ouvert), bouton retour.
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode, Suspense } from 'react';
 import { Cloche } from './Cloche';
 import { BoutonsZoom } from './Zoom';
 import { Icone } from './Icone';
@@ -270,7 +270,7 @@ export function Coquille({ chemin, titre, boutique = null, children }: { chemin:
               </p>
             )}
           </div>}
-          {children}
+          <Suspense fallback={<p className="discret chargement-ecran" aria-busy="true">Chargement…</p>}>{children}</Suspense>
         </main>
         <nav className="nav-mobile" aria-label="Navigation rapide" style={teinteModule}>
           {navMobile.map((e) => (
