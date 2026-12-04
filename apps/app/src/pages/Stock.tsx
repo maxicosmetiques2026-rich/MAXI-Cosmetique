@@ -99,13 +99,14 @@ export function Stock({ lieu }: { lieu: Lieu }) {
   }, []);
   const charger = useCallback(async () => {
     // Chaque lecture est gardée sur l'appareil : sans réseau, la dernière copie sert.
-    const [c, p, s, r, k, couts] = await Promise.all([
-      avecCopie('stock-categories', () => supabase.from('categories').select('id, nom, parent_id').eq('actif', true).order('ordre').order('nom')),
-      avecCopie('stock-produits', () => supabase.from('produits').select(CHAMPS_PRODUIT).eq('actif', true).order('nom').limit(5000)),
-      avecCopie(`stock-${lieu.id}`, () => supabase.from('stocks').select('produit_id, quantite, seuil_alerte').eq('boutique_id', lieu.id)),
-      avecCopie('stock-seuil', () => supabase.from('parametres').select('valeur').eq('cle', 'seuil_critique_defaut').maybeSingle()),
+    // Les plus longues d'abord : le navigateur n'ouvre que quelques connexions à la fois.
+    const [k, p, couts, s, c, r] = await Promise.all([
       avecCopie(`stock-prix-${lieu.id}`, () => supabase.rpc('catalogue_boutique', { p_boutique: lieu.id })),
+      avecCopie('stock-produits', () => supabase.from('produits').select(CHAMPS_PRODUIT).eq('actif', true).order('nom').limit(5000)),
       chargerCouts(),
+      avecCopie(`stock-${lieu.id}`, () => supabase.from('stocks').select('produit_id, quantite, seuil_alerte').eq('boutique_id', lieu.id)),
+      avecCopie('stock-categories', () => supabase.from('categories').select('id, nom, parent_id').eq('actif', true).order('ordre').order('nom')),
+      avecCopie('stock-seuil', () => supabase.from('parametres').select('valeur').eq('cle', 'seuil_critique_defaut').maybeSingle()),
     ]);
     const mi: Record<string, Ici> = {};
     for (const x of ((k.data ?? []) as (Ici & { produit_id: string })[])) mi[x.produit_id] = x;

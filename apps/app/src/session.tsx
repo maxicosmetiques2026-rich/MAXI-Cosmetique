@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { DOMAINE_INTERNE, rolesDe, supabase, type Affectation, type Profil, type Role } from './supabase';
 import { desabonnerPush } from './push';
@@ -32,7 +32,11 @@ export function FournisseurSession({ children }: { children: ReactNode }) {
   const [affectations, setAffectations] = useState<Affectation[]>([]);
   const [refuse, setRefuse] = useState(false);
 
+  // Compte dont le profil est déjà chargé : évite de le relire quand Supabase annonce
+  // une seconde fois la même connexion (au démarrage, au retour sur l'onglet).
+  const charge = useRef<string | null>(null);
   const chargerProfil = useCallback(async (s: Session | null) => {
+    charge.current = s?.user.id ?? null;
     if (!s) { setProfil(null); setAffectations([]); setRefuse(false); return; }
     // La RLS ne renvoie rien si le compte est désactivé.
     const [{ data }, { data: affs }] = await Promise.all([
@@ -42,16 +46,27 @@ export function FournisseurSession({ children }: { children: ReactNode }) {
     setProfil((data as Profil) ?? null);
     setAffectations(((affs ?? []) as unknown as Affectation[]).sort((a, b) => a.boutique.nom.localeCompare(b.boutique.nom)));
     setRefuse(!data);
+    try { if (data) localStorage.setItem('maxi-profil', JSON.stringify({ id: s.user.id, profil: data, affs })); } catch { /* plein */ }
   }, []);
 
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data }) => {
       setSession(data.session);
+      // Ouverture immédiate avec le profil gardé sur l'appareil ; la version à jour suit.
+      try {
+        const copie = JSON.parse(localStorage.getItem('maxi-profil') ?? 'null') as { id: string; profil: Profil; affs: Affectation[] } | null;
+        if (copie && data.session && copie.id === data.session.user.id) {
+          setProfil(copie.profil);
+          setAffectations([...copie.affs].sort((a, b) => a.boutique.nom.localeCompare(b.boutique.nom)));
+          setChargement(false);
+        }
+      } catch { /* copie illisible */ }
       await chargerProfil(data.session);
       setChargement(false);
     });
     const { data: abonnement } = supabase.auth.onAuthStateChange((evt, s) => {
       setSession(s);
+      if (evt === 'SIGNED_IN' && s && charge.current === s.user.id) return;
       if (evt === 'SIGNED_IN' || evt === 'SIGNED_OUT' || evt === 'USER_UPDATED') void chargerProfil(s);
     });
     return () => abonnement.subscription.unsubscribe();
