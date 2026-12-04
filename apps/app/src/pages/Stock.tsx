@@ -88,15 +88,24 @@ export function Stock({ lieu }: { lieu: Lieu }) {
   const voitFournisseurs = direction || affectations.some((a) => a.role === 'gerant' || a.role === 'gestionnaire_stock' || a.role === 'comptable');
 
   const [copieDu, setCopieDu] = useState<string | null>(null);
+  // Affichage par morceaux : 80 produits d'abord, la suite en faisant défiler (liste longue = page lente).
+  const [limite, setLimite] = useState(80);
+  const sentinelle = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    const o = new IntersectionObserver((e) => { if (e[0]?.isIntersecting) setLimite((l) => l + 120); }, { rootMargin: '600px' });
+    o.observe(el);
+    return () => o.disconnect();
+  }, []);
   const charger = useCallback(async () => {
     // Chaque lecture est gardée sur l'appareil : sans réseau, la dernière copie sert.
-    const [c, p, s, r] = await Promise.all([
+    const [c, p, s, r, k, couts] = await Promise.all([
       avecCopie('stock-categories', () => supabase.from('categories').select('id, nom, parent_id').eq('actif', true).order('ordre').order('nom')),
       avecCopie('stock-produits', () => supabase.from('produits').select(CHAMPS_PRODUIT).eq('actif', true).order('nom').limit(5000)),
       avecCopie(`stock-${lieu.id}`, () => supabase.from('stocks').select('produit_id, quantite, seuil_alerte').eq('boutique_id', lieu.id)),
       avecCopie('stock-seuil', () => supabase.from('parametres').select('valeur').eq('cle', 'seuil_critique_defaut').maybeSingle()),
+      avecCopie(`stock-prix-${lieu.id}`, () => supabase.rpc('catalogue_boutique', { p_boutique: lieu.id })),
+      chargerCouts(),
     ]);
-    const k = await avecCopie(`stock-prix-${lieu.id}`, () => supabase.rpc('catalogue_boutique', { p_boutique: lieu.id }));
     const mi: Record<string, Ici> = {};
     for (const x of ((k.data ?? []) as (Ici & { produit_id: string })[])) mi[x.produit_id] = x;
     setIci(mi);
@@ -104,7 +113,7 @@ export function Stock({ lieu }: { lieu: Lieu }) {
     if (err) setErreur(messageErreur(err));
     setCopieDu(s.copie ?? null);
     setCategories((c.data as Categorie[]) ?? []);
-    setProduits(avecCouts(((p.data ?? []) as Omit<Produit, 'prix_achat'>[]) as Produit[], await chargerCouts()));
+    setProduits(avecCouts(((p.data ?? []) as Omit<Produit, 'prix_achat'>[]) as Produit[], couts));
     const m: Record<string, { quantite: number; seuil: number }> = {};
     for (const x of (s.data ?? []) as { produit_id: string; quantite: number; seuil_alerte: number }[]) m[x.produit_id] = { quantite: x.quantite, seuil: x.seuil_alerte };
     setStocks(m);
@@ -128,6 +137,8 @@ export function Stock({ lieu }: { lieu: Lieu }) {
   const seuil = (id: string) => (stocks[id]?.seuil || seuilDefaut);
 
   // Recherche (nom, marque, variante, code-barres) et catégorie (une catégorie inclut ses sous-catégories).
+  // Nouveau filtre ou recherche : on repart des 80 premiers.
+  useEffect(() => { setLimite(80); }, [recherche, categorie, dispo, marque]);
   const visibles = useMemo(() => {
     const q = recherche.trim().toLowerCase();
     return produits.filter((p) => {
@@ -307,9 +318,15 @@ export function Stock({ lieu }: { lieu: Lieu }) {
             </div>
           ) : !visibles.length ? (
             <div className="vide"><p>Aucun produit ne correspond.</p></div>
-          ) : groupes.map(([nom, liste]) => (
+          ) : <>{(() => {
+            // On ne dessine que les « limite » premiers produits, groupe par groupe.
+            let reste = limite;
+            return groupes.map(([nom, tous]) => {
+              if (reste <= 0) return null;
+              const liste = tous.slice(0, reste); reste -= liste.length;
+              return (
             <section key={nom} className="groupe">
-              <h3 className="groupe-titre">{nom} <span className="discret petit">{liste.length}</span></h3>
+              <h3 className="groupe-titre">{nom} <span className="discret petit">{tous.length}</span></h3>
               <ul className="liste">
                 {liste.map((p) => {
                   const q = qte(p.id), s = seuil(p.id), critique = q <= 0 || (s > 0 && q <= s);
@@ -344,7 +361,11 @@ export function Stock({ lieu }: { lieu: Lieu }) {
                 })}
               </ul>
             </section>
-          ))}
+              );
+            });
+          })()}
+          {visibles.length > limite && <div ref={sentinelle} className="discret petit" style={{ textAlign: 'center', padding: 12 }}>Chargement des produits suivants…</div>}
+          </>}
         </>
       ) : onglet === 'mouvements' ? <Mouvements lieu={lieu.id} produits={produits} />
         : onglet === 'receptions' ? <Receptions lieu={lieu} produits={produits} peutCorriger={gerante} nouvelle={peutGererStock ? () => setReception(true) : undefined}
