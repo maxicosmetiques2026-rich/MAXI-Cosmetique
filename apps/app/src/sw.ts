@@ -2,15 +2,20 @@
 // Service worker : met l'app en cache (elle s'ouvre même sans réseau) et
 // affiche les notifications push, même app fermée.
 import { precacheAndRoute, cleanupOutdatedCaches } from 'workbox-precaching';
+import { clientsClaim } from 'workbox-core';
 
 declare const self: ServiceWorkerGlobalScope;
 
 cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);
 
-// Mise à jour : l'app demande l'activation quand l'utilisateur accepte.
+// Mise à jour automatique : la nouvelle version s'active dès qu'elle est téléchargée
+// (sans recharger la page ouverte) ; le prochain écran ouvert ou la prochaine ouverture
+// de l'app utilise la nouvelle version.
+self.addEventListener('install', () => { void self.skipWaiting(); });
+clientsClaim();
 self.addEventListener('message', (e) => {
-  if (e.data === 'ACTIVER_MISE_A_JOUR') self.skipWaiting();
+  if (e.data === 'ACTIVER_MISE_A_JOUR') void self.skipWaiting();
 });
 
 type Niveau = 'information' | 'important' | 'urgent';
