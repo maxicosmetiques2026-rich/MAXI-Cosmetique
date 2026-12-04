@@ -3,7 +3,7 @@ import { exporterExcel, exporterPdf, type Colonne } from '../exports';
 import { Fenetre } from '../Fenetre';
 import { Icone } from '../Icone';
 import type { Lieu } from '../lieux';
-import { useLieux } from '../lieux';
+import { useLieux, useTousLesLieux } from '../lieux';
 import { pdfTexte, telecharger, type LignePdf } from '../pdf';
 import { FiltrePeriode, periodeMois, type Periode } from '../Periode';
 import { bip } from '../Scanner';
@@ -13,6 +13,7 @@ import { avecCouts, chargerCouts } from '../couts';
 import type { Produit } from './Stock';
 import { ChampScan } from './StockPlus';
 import { confirmer } from '../Confirmation';
+import { SortiesMarche } from './Marche';
 
 // Transferts entre boutiques, magasins et entrepôts.
 // Brouillon → demande → validation → préparation → expédition (en transit) → réception
@@ -66,7 +67,7 @@ function useDroitsLieux() {
 
 // ---- Écran principal -------------------------------------------------------------------------
 export function Transferts({ lieu }: { lieu?: Lieu }) {
-  const lieux = useLieux();
+  const lieux = useTousLesLieux();
   const d = useDroitsLieux();
   const [periode, setPeriode] = useState<Periode>(() => periodeMois());
   const [liste, setListe] = useState<Transfert[] | null>(null);
@@ -74,6 +75,9 @@ export function Transferts({ lieu }: { lieu?: Lieu }) {
   const [erreur, setErreur] = useState('');
   const [ouvert, setOuvert] = useState<string | null>(() => location.pathname.match(/\/transferts\/([0-9a-f-]{36})/i)?.[1] ?? null);
   const [nouveau, setNouveau] = useState(() => new URLSearchParams(location.search).has('nouveau'));
+  const [marche, setMarche] = useState(false);
+  const { affectations } = useSession();
+  const peutMarche = lieu ? !lieu.magasin_general && d.stock(lieu.id) : d.direction || affectations.some((a) => a.role === 'gerant' || a.role === 'gestionnaire_stock');
   const [statutF, setStatutF] = useState<'' | Statut | 'actifs'>('');
   const [recherche, setRecherche] = useState('');
   const [departF, setDepartF] = useState('');
@@ -120,6 +124,7 @@ export function Transferts({ lieu }: { lieu?: Lieu }) {
     <div className="pile">
       <div className="rangee-actions">
         {(lieu ? d.agit(lieu.id) : d.direction) && <button className="bouton bouton-principal" onClick={() => setNouveau(true)}><Icone nom="ajouter" taille={20} /> Nouveau transfert</button>}
+        {peutMarche && <button className="bouton" onClick={() => setMarche(true)}><Icone nom="transferts" taille={18} /> Sortie au marché</button>}
         <button className="bouton" onClick={() => void rapport('pdf')}><Icone nom="facture" taille={18} /> Rapport PDF</button>
         <button className="bouton" onClick={() => void rapport('excel')}><Icone nom="tableau" taille={18} /> Excel</button>
       </div>
@@ -131,6 +136,8 @@ export function Transferts({ lieu }: { lieu?: Lieu }) {
         <button className={'kpi kpi-bouton' + (ecarts ? ' kpi-alerte' : '')} onClick={() => setStatutF('ecart')}><span className="kpi-titre">Écarts à régler</span><span className="kpi-valeur">{ecarts}</span></button>
         {brouillons > 0 && <button className="kpi kpi-bouton" onClick={() => setStatutF('brouillon')}><span className="kpi-titre">Mes brouillons</span><span className="kpi-valeur">{brouillons}</span></button>}
       </section>
+
+      <SortiesMarche lieu={lieu} nouvelle={marche} fermerNouvelle={() => setMarche(false)} />
 
       {!!transit.length && (
         <details className="carte-transit verre">
@@ -220,7 +227,11 @@ function ChoixLieu({ titre, genre, lieux, valeur, interdit, refuse, choisir }: {
 }
 
 function NouveauTransfert({ lieu, fermer, apres, brouillon }: { lieu?: Lieu; fermer: () => void; apres: (id: string) => Promise<void>; brouillon?: Transfert & { lignesDetail: LigneT[] } }) {
-  const lieux = useLieux();
+  // Tous les lieux du groupe sont proposés (on peut envoyer vers une boutique qui n'est pas la sienne) ;
+  // il faut seulement que le départ ou l'arrivée soit un de ses lieux.
+  const mesLieux = useLieux();
+  const lieux = useTousLesLieux();
+  const estAMoi = (id: string) => !!mesLieux?.some((l) => l.id === id);
   const direction = useSession().profil?.role === 'super_admin';
   const genre = (id: string): Genre | null => { const l = lieux?.find((x) => x.id === id); return l ? (l.magasin_general ? 'magasin' : 'boutique') : null; };
   const [typeChoisi, setTypeChoisi] = useState<TypeT | null>(null);
@@ -316,7 +327,7 @@ function NouveauTransfert({ lieu, fermer, apres, brouillon }: { lieu?: Lieu; fer
               valeur={depart} interdit={arrivee} choisir={setDepart} />
             <button type="button" className="transfert-inverser" onClick={inverser} title="Inverser départ et arrivée" aria-label="Inverser départ et arrivée"><Icone nom="transferts" taille={18} /></button>
             <ChoixLieu titre={type.arrivee === 'magasin' ? 'Magasin d’arrivée' : 'Boutique d’arrivée'} genre={type.arrivee} lieux={duGenre(type.arrivee)}
-              valeur={arrivee} interdit={depart} refuse={(id) => !!depart && !routeOk(depart, id)} choisir={setArrivee} />
+              valeur={arrivee} interdit={depart} refuse={(id) => (!!depart && !routeOk(depart, id)) || (!!depart && !estAMoi(depart) && !estAMoi(id))} choisir={setArrivee} />
           </div>
         </section>
 
@@ -360,7 +371,7 @@ function NouveauTransfert({ lieu, fermer, apres, brouillon }: { lieu?: Lieu; fer
 
 // ---- Détail et étapes -------------------------------------------------------------------------
 function DetailTransfert({ id, fermer, apres }: { id: string; fermer: () => void; apres: () => Promise<void> }) {
-  const lieux = useLieux();
+  const lieux = useTousLesLieux();
   const d = useDroitsLieux();
   const [t, setT] = useState<Transfert | null>(null);
   const [lignes, setLignes] = useState<LigneT[]>([]);

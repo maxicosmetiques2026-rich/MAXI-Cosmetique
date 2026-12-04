@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Fenetre } from '../Fenetre';
 import { Icone } from '../Icone';
 import { cheminBoutique, naviguer } from '../navigation';
@@ -90,11 +90,12 @@ export function Stock({ lieu }: { lieu: Lieu }) {
   const [copieDu, setCopieDu] = useState<string | null>(null);
   // Affichage par morceaux : 80 produits d'abord, la suite en faisant défiler (liste longue = page lente).
   const [limite, setLimite] = useState(80);
+  const observateur = useRef<IntersectionObserver | null>(null);
   const sentinelle = useCallback((el: HTMLDivElement | null) => {
+    observateur.current?.disconnect(); observateur.current = null;
     if (!el) return;
-    const o = new IntersectionObserver((e) => { if (e[0]?.isIntersecting) setLimite((l) => l + 120); }, { rootMargin: '600px' });
-    o.observe(el);
-    return () => o.disconnect();
+    observateur.current = new IntersectionObserver((e) => { if (e[0]?.isIntersecting) setLimite((l) => l + 120); }, { rootMargin: '600px' });
+    observateur.current.observe(el);
   }, []);
   const charger = useCallback(async () => {
     // Chaque lecture est gardée sur l'appareil : sans réseau, la dernière copie sert.

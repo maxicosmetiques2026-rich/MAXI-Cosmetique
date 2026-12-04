@@ -45,6 +45,20 @@ export function useLieux() {
   return tous.liste.filter((l) => affectations.some((a) => a.boutique_id === l.id));
 }
 
+/** Tous les lieux du groupe, même ceux qui ne sont pas confiés au compte (destinations de transfert). */
+export function useTousLesLieux() {
+  const { profil } = useSession();
+  const [tous, setTous] = useState<{ compte: string; liste: Lieu[] } | null>(null);
+  const compte = profil?.id;
+  useEffect(() => {
+    if (!compte) return;
+    let vivant = true;
+    void charger(compte).then((liste) => { if (vivant) setTous({ compte, liste }); });
+    return () => { vivant = false; };
+  }, [compte]);
+  return !profil || !tous || tous.compte !== profil.id ? null : tous.liste;
+}
+
 // Enseignes (MAXI Cosmétique, Bazar…) : les boutiques physiques se rangent dessous.
 export interface EnseigneLieu { id: string; nom: string; couleur: string | null }
 let cacheEnseignes: Promise<EnseigneLieu[]> | null = null;

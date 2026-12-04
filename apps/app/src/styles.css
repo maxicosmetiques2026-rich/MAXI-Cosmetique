@@ -5327,3 +5327,23 @@ button.bouton.bouton-payer.bouton-payer { background: linear-gradient(140deg, #2
 .menu-maj { color: #FF7A00 !important; }
 .nom-appli em, .marque-posee-nom em { color: #FF7A00 !important; text-shadow: 0 1px 0 rgb(255 255 255 / 0.6); }
 .marque-posee-sous { color: #FF7A00 !important; }
+
+/* Ventes au marché (agent à moto tricycle) */
+.carte-marche { display: grid; gap: .6rem; padding: .9rem 1rem; border-radius: 16px; }
+.marche-titre { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin: 0; font-size: 1rem; }
+.marche-titre .statut { margin-left: auto; }
+.carte-marche .ligne .bouton-petit { padding: .35rem .7rem; font-size: .85rem; white-space: nowrap; }
+.marche-total { margin: .3rem 0; font-weight: 600; }
+.marche-lignes { display: grid; gap: .3rem; }
+.marche-ligne { display: grid; grid-template-columns: minmax(0, 2.4fr) .8fr 1fr .8fr 1.1fr; gap: .5rem; align-items: center; padding: .45rem .5rem; border-radius: 10px; background: rgba(255,255,255,.55); }
+.marche-ligne > span:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+.marche-ligne .champ-quantite { width: 4.5rem; margin-left: auto; }
+.marche-entete { background: none; font-size: .8rem; color: var(--texte-discret, #666); font-weight: 600; }
+@media (max-width: 640px) {
+  .marche-entete { display: none; }
+  .marche-ligne { grid-template-columns: repeat(4, 1fr); }
+  .marche-ligne > span:first-child { grid-column: 1 / -1; }
+  .marche-ligne > span:not(:first-child) { display: grid; text-align: center; font-size: .9rem; }
+  .marche-ligne > span:not(:first-child)::before { content: attr(data-titre); font-size: .72rem; color: var(--texte-discret, #666); }
+  .marche-ligne .champ-quantite { margin: 0 auto; }
+}

@@ -2135,6 +2135,31 @@ console.log('\nParamètres généraux : ticket, modes de paiement, retours, clô
   verifier('vente annulée : le point de ce passage est retiré', (await db.query('select public.solde_points($1) as p', [cl])).rows[0].p === 2);
 }
 
+// ---- Ventes au marché (moto) ----------------------------------------------
+{
+  console.log('\nVentes au marché');
+  const stockS = async () => Number((await db.query('select quantite from stocks where boutique_id = $1 and produit_id = $2', [bA, savon])).rows[0]?.quantite ?? 0);
+  const caS = async () => Number((await db.query(`select coalesce(sum(total), 0) s from ventes where boutique_id = $1 and statut = 'validee'`, [bA])).rows[0].s);
+  const avant = await stockS(), caAvant = await caS();
+  const prix = (await db.query('select public.prix_effectif($1, $2) as p', [bA, savon])).rows[0].p;
+  await refuse('une vendeuse ne prépare pas de sortie au marché', U.vendeurA, 'select ouvrir_tournee($1::jsonb)',
+    [JSON.stringify({ boutique: bA, agent_nom: 'Koffi', lignes: [{ produit_id: savon, quantite: 2 }] })]);
+  await refuse('pas plus que le stock', U.gerantA, 'select ouvrir_tournee($1::jsonb)',
+    [JSON.stringify({ boutique: bA, agent_nom: 'Koffi', lignes: [{ produit_id: savon, quantite: avant + 1 }] })]);
+  const t = (await un(U.gerantA, 'select ouvrir_tournee($1::jsonb) as id', [JSON.stringify({ boutique: bA, agent_nom: 'Koffi', vehicule: 'Moto 1', destination: 'Marché', lignes: [{ produit_id: savon, quantite: 3 }] })])).id;
+  verifier('départ au marché : le stock baisse de 3', (await stockS()) === avant - 3);
+  await refuse('rapporter plus qu’emporté : refusé', U.gerantA, 'select cloturer_tournee($1, $2::jsonb, 0)', [t, JSON.stringify([{ produit_id: savon, quantite: 4 }])]);
+  // Retour : 1 rapporté, donc 2 vendus ; l'agent remet 100 F de moins que prévu.
+  const r = (await un(U.gerantA, 'select cloturer_tournee($1, $2::jsonb, $3) as r', [t, JSON.stringify([{ produit_id: savon, quantite: 1 }]), 2 * prix - 100])).r;
+  verifier('retour : 2 vendus, valeur au prix de la boutique, écart de −100 F', r.vendus === 2 && r.valeur === 2 * prix && r.ecart === -100, JSON.stringify(r));
+  verifier('le stock final a baissé des seuls 2 vendus', (await stockS()) === avant - 2);
+  verifier('une vente est enregistrée pour l’argent remis', (await caS()) === caAvant + 2 * prix - 100);
+  await refuse('une sortie close ne se recompte pas', U.gerantA, 'select cloturer_tournee($1, $2::jsonb, 0)', [t, '[]']);
+  const t2 = (await un(U.gerantA, 'select ouvrir_tournee($1::jsonb) as id', [JSON.stringify({ boutique: bA, agent_nom: 'Ama', lignes: [{ produit_id: savon, quantite: 1 }] })])).id;
+  await en(U.gerantA, 'select annuler_tournee($1)', [t2]);
+  verifier('sortie annulée : tout revient en stock', (await stockS()) === avant - 2);
+}
+
 // ---- Réinitialisation de lieux -------------------------------------------
 {
   console.log('\nRéinitialisation de lieux');
