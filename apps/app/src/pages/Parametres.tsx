@@ -41,6 +41,7 @@ import { SectionSauvegarde } from '../Robustesse';
 import { RoutesTransfert } from './Transferts';
 import { ReglesNotifications } from './ReglesNotifications';
 import { chargerReglages } from '../reglages';
+import { ChampHoraires } from '../ChampHoraires';
 import { confirmer } from '../Confirmation';
 
 // Les paramètres, rangés par catégorie : un onglet par sujet.
@@ -306,7 +307,7 @@ export function FicheLieu({ lieu, enregistrer, fermer }: { lieu: Boutique; enreg
         <label className="champ"><span>Téléphone</span><input {...champ('telephone')} type="tel" inputMode="tel" placeholder="+228 90 00 00 00" /></label>
       </div>
       <label className="champ"><span>Adresse</span><input {...champ('adresse')} maxLength={200} /></label>
-      <label className="champ"><span>Horaires</span><input {...champ('horaires')} maxLength={200} placeholder="ex. Lun-Sam 8 h-20 h" /></label>
+      {!lieu.magasin_general && <ChampHoraires valeur={f.horaires} changer={(horaires) => setF((x) => ({ ...x, horaires }))} />}
       <label className="champ"><span>Description <span className="discret">(facultatif)</span></span><input {...champ('description')} maxLength={300} /></label>
       <p className="discret petit">Le code <span className="code">{lieu.code}</span> ne change pas : il figure sur les tickets et les étiquettes.</p>
       {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}

@@ -5347,3 +5347,8 @@ button.bouton.bouton-payer.bouton-payer { background: linear-gradient(140deg, #2
   .marche-ligne > span:not(:first-child)::before { content: attr(data-titre); font-size: .72rem; color: var(--texte-discret, #666); }
   .marche-ligne .champ-quantite { margin: 0 auto; }
 }
+
+/* Horaires d'une boutique dans les fiches (création, modification) */
+.champ-horaires { border: 0; padding: 0; margin: 0; display: grid; gap: .5rem; }
+.champ-horaires legend { padding: 0; margin-bottom: .35rem; font-weight: 600; font-size: .9rem; }
+.champ-horaires .champs-heures { display: flex; gap: .75rem; flex-wrap: wrap; }

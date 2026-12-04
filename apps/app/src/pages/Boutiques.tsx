@@ -5,6 +5,7 @@ import { enseigneDe, Logo } from '../Marque';
 import { oublierLieux } from '../lieux';
 import { FicheEnseigne, FicheLieu } from './Parametres';
 import { useSession } from '../session';
+import { ChampHoraires } from '../ChampHoraires';
 import { LIBELLE_ROLE, messageErreur, supabase, type Boutique, type Enseigne } from '../supabase';
 
 export function Boutiques() {
@@ -238,7 +239,7 @@ export function FormBoutique({ enseignes, fermer, apres }: { enseignes: Enseigne
   const [adresse, setAdresse] = useState('');
   const [ville, setVille] = useState('');
   const [telephone, setTelephone] = useState('');
-  const [horaires, setHoraires] = useState('');
+  const [horaires, setHoraires] = useState('08:00-20:00|123456');
   const [erreur, setErreur] = useState('');
   const [envoi, setEnvoi] = useState(false);
   const codeValide = /^[A-Z0-9]{2,10}$/.test(code);
@@ -296,9 +297,7 @@ export function FormBoutique({ enseignes, fermer, apres }: { enseignes: Enseigne
       <label className="champ"><span>Téléphone <span className="discret">(facultatif)</span></span>
         <input type="tel" inputMode="tel" value={telephone} onChange={(e) => setTelephone(e.target.value)} placeholder="+228 90 00 00 00" />
       </label>
-      <label className="champ"><span>Horaires <span className="discret">(facultatif)</span></span>
-        <input value={horaires} onChange={(e) => setHoraires(e.target.value)} maxLength={200} placeholder="ex. Lun-Sam 8 h-20 h" />
-      </label>
+      <ChampHoraires valeur={horaires} changer={setHoraires} />
       {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}
       <div className="rangee-actions">
         <button className="bouton bouton-principal" disabled={envoi || nom.trim().length < 2 || !enseigne}>{envoi ? 'Création…' : 'Créer la boutique'}</button>
