@@ -50,22 +50,22 @@ export function FournisseurSession({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    supabase.auth.getSession().then(async ({ data }) => {
-      setSession(data.session);
-      // Ouverture immédiate avec le profil gardé sur l'appareil ; la version à jour suit.
-      try {
-        const copie = JSON.parse(localStorage.getItem('maxi-profil') ?? 'null') as { id: string; profil: Profil; affs: Affectation[] } | null;
-        if (copie && data.session && copie.id === data.session.user.id) {
-          setProfil(copie.profil);
-          setAffectations([...copie.affs].sort((a, b) => a.boutique.nom.localeCompare(b.boutique.nom)));
-          setChargement(false);
-        }
-      } catch { /* copie illisible */ }
-      await chargerProfil(data.session);
-      setChargement(false);
-    });
+    // Un seul point d'entrée : INITIAL_SESSION au démarrage, puis les changements.
     const { data: abonnement } = supabase.auth.onAuthStateChange((evt, s) => {
       setSession(s);
+      if (evt === 'INITIAL_SESSION') {
+        // Ouverture immédiate avec le profil gardé sur l'appareil ; la version à jour suit.
+        try {
+          const copie = JSON.parse(localStorage.getItem('maxi-profil') ?? 'null') as { id: string; profil: Profil; affs: Affectation[] } | null;
+          if (copie && s && copie.id === s.user.id) {
+            setProfil(copie.profil);
+            setAffectations([...copie.affs].sort((a, b) => a.boutique.nom.localeCompare(b.boutique.nom)));
+            setChargement(false);
+          }
+        } catch { /* copie illisible */ }
+        setTimeout(() => { void chargerProfil(s).finally(() => setChargement(false)); }, 0);
+        return;
+      }
       if (evt === 'SIGNED_IN' && s && charge.current === s.user.id) return;
       if (evt === 'SIGNED_IN' || evt === 'SIGNED_OUT' || evt === 'USER_UPDATED') void chargerProfil(s);
     });

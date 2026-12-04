@@ -20,6 +20,7 @@ function charger(compte: string) {
       .then(({ data, error }) => {
         const liste = (data as Lieu[]) ?? [];
         if (error || !liste.length) cache = null;   // on réessaiera au prochain affichage
+        else try { localStorage.setItem('maxi-lieux', JSON.stringify({ compte, liste })); } catch { /* plein */ }
         return liste;
       }),
   );
@@ -27,16 +28,25 @@ function charger(compte: string) {
   return promesse;
 }
 
+/** Dernière liste gardée sur l'appareil : affichage immédiat, la version à jour suit. */
+function copieLieux(compte: string | undefined) {
+  try {
+    const c = JSON.parse(localStorage.getItem('maxi-lieux') ?? 'null') as { compte: string; liste: Lieu[] } | null;
+    return c && compte && c.compte === compte ? c : null;
+  } catch { return null; }
+}
+
 /** À appeler après une création ou une modification de boutique. */
 export function oublierLieux() { cache = null; cacheEnseignes = null; }
 
 export function useLieux() {
   const { profil, affectations } = useSession();
-  const [tous, setTous] = useState<{ compte: string; liste: Lieu[] } | null>(null);
   const compte = profil?.id;
+  const [tous, setTous] = useState<{ compte: string; liste: Lieu[] } | null>(() => copieLieux(compte));
   useEffect(() => {
     if (!compte) return;
     let vivant = true;
+    setTous((t) => (t?.compte === compte ? t : copieLieux(compte)));
     void charger(compte).then((liste) => { if (vivant) setTous({ compte, liste }); });
     return () => { vivant = false; };
   }, [compte]);
@@ -48,11 +58,12 @@ export function useLieux() {
 /** Tous les lieux du groupe, même ceux qui ne sont pas confiés au compte (destinations de transfert). */
 export function useTousLesLieux() {
   const { profil } = useSession();
-  const [tous, setTous] = useState<{ compte: string; liste: Lieu[] } | null>(null);
   const compte = profil?.id;
+  const [tous, setTous] = useState<{ compte: string; liste: Lieu[] } | null>(() => copieLieux(compte));
   useEffect(() => {
     if (!compte) return;
     let vivant = true;
+    setTous((t) => (t?.compte === compte ? t : copieLieux(compte)));
     void charger(compte).then((liste) => { if (vivant) setTous({ compte, liste }); });
     return () => { vivant = false; };
   }, [compte]);
