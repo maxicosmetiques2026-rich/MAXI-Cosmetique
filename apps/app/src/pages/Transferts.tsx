@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { exporterExcel, exporterPdf, type Colonne } from '../exports';
 import { Fenetre } from '../Fenetre';
 import { Icone } from '../Icone';
@@ -177,7 +177,7 @@ export function Transferts({ lieu }: { lieu?: Lieu }) {
           ))}
         </ul>
       )}
-      {nouveau && <NouveauTransfert lieu={lieu} fermer={() => setNouveau(false)} apres={async (id) => { setNouveau(false); await charger(); setOuvert(id); }} />}
+      {nouveau && <NouveauTransfert lieu={lieu} fermer={() => { setNouveau(false); void charger(); }} apres={async (id) => { setNouveau(false); await charger(); setOuvert(id); }} />}
       {ouvert && <DetailTransfert id={ouvert} fermer={() => setOuvert(null)} apres={charger} />}
     </div>
   );
@@ -232,20 +232,47 @@ function NouveauTransfert({ lieu, fermer, apres, brouillon }: { lieu?: Lieu; fer
   const mesLieux = useLieux();
   const lieux = useTousLesLieux();
   const estAMoi = (id: string) => !!mesLieux?.some((l) => l.id === id);
-  const direction = useSession().profil?.role === 'super_admin';
+  const moi = useSession().profil;
+  const direction = moi?.role === 'super_admin';
+  // Saisie en cours gardée sur l'appareil (nouveau transfert) : rien n'est perdu si la fenêtre se ferme.
+  const cleSaisie = `maxi-transfert-saisie-${moi?.id ?? ''}`;
+  const [saisie] = useState(() => {
+    if (brouillon) return null;
+    try { return JSON.parse(localStorage.getItem(cleSaisie) ?? 'null') as { type: TypeT | null; depart: string; arrivee: string; lignes: { pid: string; qte: number }[]; motif: string; commentaire: string } | null; }
+    catch { return null; }
+  });
   const genre = (id: string): Genre | null => { const l = lieux?.find((x) => x.id === id); return l ? (l.magasin_general ? 'magasin' : 'boutique') : null; };
-  const [typeChoisi, setTypeChoisi] = useState<TypeT | null>(null);
-  const [depart, setDepart] = useState(brouillon?.source_id ?? (lieu?.magasin_general ? lieu.id : ''));
-  const [arrivee, setArrivee] = useState(brouillon?.destination_id ?? (lieu && !lieu.magasin_general ? lieu.id : ''));
+  const [typeChoisi, setTypeChoisi] = useState<TypeT | null>(saisie?.type ?? null);
+  const [depart, setDepart] = useState(brouillon?.source_id ?? saisie?.depart ?? (lieu?.magasin_general ? lieu.id : ''));
+  const [arrivee, setArrivee] = useState(brouillon?.destination_id ?? saisie?.arrivee ?? (lieu && !lieu.magasin_general ? lieu.id : ''));
   const typeParDefaut: TypeT = brouillon && genre(brouillon.source_id) && genre(brouillon.destination_id)
     ? typeDe(genre(brouillon.source_id)!, genre(brouillon.destination_id)!) : lieu?.magasin_general ? 'mb' : 'bb';
   const type = TYPES.find((t) => t.id === (typeChoisi ?? typeParDefaut))!;
   const [produits, setProduits] = useState<Produit[]>([]);
   const [stockSrc, setStockSrc] = useState<Record<string, number>>({});
   const [routes, setRoutes] = useState<{ source_id: string; destination_id: string }[]>([]);
-  const [lignes, setLignes] = useState<{ pid: string; qte: number }[]>(() => brouillon?.lignesDetail.map((l) => ({ pid: l.produit_id, qte: l.quantite_demandee })) ?? []);
-  const [motif, setMotif] = useState(brouillon?.motif ?? 'Réassort');
-  const [commentaire, setCommentaire] = useState(brouillon?.note ?? '');
+  const [lignes, setLignes] = useState<{ pid: string; qte: number }[]>(() => brouillon?.lignesDetail.map((l) => ({ pid: l.produit_id, qte: l.quantite_demandee })) ?? saisie?.lignes ?? []);
+  const [motif, setMotif] = useState(brouillon?.motif ?? saisie?.motif ?? 'Réassort');
+  const [commentaire, setCommentaire] = useState(brouillon?.note ?? saisie?.commentaire ?? '');
+  const termine = useRef(false);
+  useEffect(() => {
+    if (brouillon || termine.current) return;
+    try {
+      if (lignes.length) localStorage.setItem(cleSaisie, JSON.stringify({ type: typeChoisi, depart, arrivee, lignes, motif, commentaire }));
+      else localStorage.removeItem(cleSaisie);
+    } catch { /* stockage plein ou bloqué */ }
+  }, [brouillon, cleSaisie, typeChoisi, depart, arrivee, lignes, motif, commentaire]);
+  /** Fermeture (croix, clic à côté, Échap, bouton) : ce qui est saisi part en brouillon, jamais perdu. */
+  async function quitter() {
+    if (!termine.current && lignes.length && depart && arrivee && lignes.every((l) => Number.isInteger(l.qte) && l.qte > 0)) {
+      termine.current = true;
+      const { error } = await supabase.rpc('creer_transfert', { p: { id: brouillon?.id ?? null, source: depart, destination: arrivee, motif, commentaire, brouillon: true,
+        lignes: lignes.map((l) => ({ produit_id: l.pid, quantite: l.qte })) } });
+      if (!error) { try { localStorage.removeItem(cleSaisie); } catch { /* */ } }
+      else termine.current = false;   // la copie sur l'appareil reste : la saisie reviendra au prochain transfert
+    }
+    fermer();
+  }
   const [erreur, setErreur] = useState('');
   const [envoi, setEnvoi] = useState(false);
   const source = depart;
@@ -296,18 +323,24 @@ function NouveauTransfert({ lieu, fermer, apres, brouillon }: { lieu?: Lieu; fer
     }
     setEnvoi(false);
     if (error) return setErreur(messageErreur(error));
+    termine.current = true;
+    try { localStorage.removeItem(cleSaisie); } catch { /* */ }
     await apres(data as string);
   }
   return (
-    <Fenetre titre={brouillon ? `Brouillon n° ${brouillon.numero}` : 'Nouveau transfert'} sousTitre="Choisissez le type, le trajet, puis scannez les produits." icone="transferts" fermer={fermer} large
+    <Fenetre titre={brouillon ? `Brouillon n° ${brouillon.numero}` : 'Nouveau transfert'} sousTitre="Choisissez le type, le trajet, puis scannez les produits. Fermer garde la saisie en brouillon." icone="transferts" fermer={() => void quitter()} large
       pied={<>{erreur && <p className="alerte alerte-erreur fenetre-erreur" role="alert">{erreur}</p>}
         <span className="transfert-pied">
-          <button className="bouton" onClick={fermer}><Icone nom="fermer" taille={16} /> Annuler</button>
+          <button className="bouton" onClick={() => void quitter()}><Icone nom="fermer" taille={16} /> Fermer</button>
           <button className="bouton" disabled={envoi} onClick={() => void enregistrer(true)}><Icone nom="historique" taille={16} /> Brouillon</button>
           <button className="bouton bouton-principal" disabled={envoi} onClick={() => void enregistrer(false)}>
             <Icone nom={direction ? 'pointage' : 'cadenas'} taille={16} /> {direction ? 'Envoyer et autoriser' : 'Demander l’autorisation'}</button>
         </span></>}>
       <div className="formulaire operation transfert-form">
+        {saisie && !brouillon && (
+          <p className="alerte" role="status"><Icone nom="historique" taille={16} /> Votre saisie précédente a été reprise ({saisie.lignes.length} produit{saisie.lignes.length > 1 ? 's' : ''}).{' '}
+            <button type="button" className="lien" onClick={() => { termine.current = false; setLignes([]); setCommentaire(''); }}>Tout effacer</button></p>
+        )}
         <section className="transfert-etape" aria-label="Type de transfert">
           <h4 className="transfert-etape-titre"><span>1</span> Type de transfert</h4>
           <div className="transfert-types" role="radiogroup" aria-label="Type de transfert">
@@ -403,6 +436,15 @@ function DetailTransfert({ id, fermer, apres }: { id: string; fermer: () => void
     if (error) return setErreur(messageErreur(error));
     await fini();
   }
+  /** Direction : le brouillon part et il est autorisé dans la foulée (s'il manque du stock, il reste « À autoriser »). */
+  async function envoyerEtAutoriser() {
+    setErreur('');
+    const e1 = (await supabase.rpc('soumettre_transfert', { p_transfert: id })).error;
+    if (e1) return setErreur(messageErreur(e1));
+    const e2 = (await supabase.rpc('valider_transfert', { p_transfert: id })).error;
+    if (e2) setErreur('Demande envoyée, mais pas encore autorisée : ' + messageErreur(e2));
+    await charger(); await apres();
+  }
   if (!t) return <Fenetre titre="Transfert" icone="transferts" fermer={fermer}>{erreur ? <p className="alerte alerte-erreur">{erreur}</p> : <p className="discret" aria-busy="true">Chargement…</p>}</Fenetre>;
   const s = t.statut;
   const auteur = t.demande_par === d.moi;
@@ -427,7 +469,9 @@ function DetailTransfert({ id, fermer, apres }: { id: string; fermer: () => void
     <Fenetre titre={`Transfert n° ${t.numero}`} sousTitre={`${nom(t.source_id)} → ${nom(t.destination_id)}${t.motif ? ' · ' + t.motif : ''}`} icone="transferts" fermer={fermer} large
       pied={<>{erreur && <p className="alerte alerte-erreur fenetre-erreur" role="alert">{erreur}</p>}
         <button className="bouton" onClick={bon}><Icone nom="facture" taille={16} /> Bon de transfert</button>
-        {s === 'brouillon' && auteur && <><button className="bouton" onClick={() => setAction('modifier')}>Modifier</button><button className="bouton bouton-principal" onClick={() => void simple('soumettre_transfert', { p_transfert: t.id })}>Envoyer la demande</button></>}
+        {s === 'brouillon' && (auteur || autorise || d.stock(t.source_id) || d.stock(t.destination_id)) && <><button className="bouton" onClick={() => setAction('modifier')}>Modifier</button>{autorise
+          ? <button className="bouton bouton-principal" onClick={() => void envoyerEtAutoriser()}><Icone nom="pointage" taille={16} /> Envoyer et autoriser</button>
+          : <button className="bouton bouton-principal" onClick={() => void simple('soumettre_transfert', { p_transfert: t.id })}>Envoyer la demande</button>}</>}
         {s === 'demande' && autorise && <button className="bouton bouton-principal" onClick={() => setAction('valider')}><Icone nom="pointage" taille={16} /> Autoriser</button>}
         {['demande', 'valide', 'prepare'].includes(s) && d.stock(t.source_id) && <button className="bouton" onClick={() => setAction('refuser')}>Refuser</button>}
         {(s === 'valide' || (s === 'demande' && autorise)) && d.stock(t.source_id) && <button className="bouton" onClick={() => setAction('preparer')}>Préparer</button>}
@@ -461,7 +505,7 @@ function DetailTransfert({ id, fermer, apres }: { id: string; fermer: () => void
           {!etapes.length && <li><strong>Demande</strong><span className="discret petit">{quand(t.demande_le)} · {noms[t.demande_par] ?? ''}</span></li>}
         </ol>
       </div>
-      {action === 'modifier' && <NouveauTransfert lieu={lieux?.find((l) => l.id === t.destination_id || l.id === t.source_id)} brouillon={{ ...t, lignesDetail: lignes }} fermer={() => setAction(null)} apres={fini} />}
+      {action === 'modifier' && <NouveauTransfert lieu={lieux?.find((l) => l.id === t.destination_id || l.id === t.source_id)} brouillon={{ ...t, lignesDetail: lignes }} fermer={() => void fini()} apres={fini} />}
       {action === 'valider' && <FormQuantites titre="Autoriser le transfert" aide="Ajustez si besoin ; un changement demande un commentaire." lignes={lignes}
         defaut={(l) => l.quantite_demandee} commentaireRequisSiChange bouton="Autoriser" fermer={() => setAction(null)}
         envoyer={(q, c) => supabase.rpc('valider_transfert', { p_transfert: t.id, p_lignes: q, p_commentaire: c || null })} fait={fini} />}

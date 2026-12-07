@@ -1104,7 +1104,15 @@ console.log('\nTransferts complets : brouillon, validation, préparation, transi
 
   const t1 = (await creer(U.gerantB, { brouillon: true, commentaire: 'Pour samedi' })).id;
   verifier('demande enregistrée en brouillon', (await statut(t1)) === 'brouillon');
-  await refuse('seul l’auteur soumet son brouillon', U.gerantA, 'select soumettre_transfert($1)', [t1]);
+  await refuse('une vendeuse qui n’en est pas l’auteur n’envoie pas le brouillon', U.vendeurA, 'select soumettre_transfert($1)', [t1]);
+  await refuse('une vendeuse ne modifie pas le brouillon d’une autre', U.vendeurA, 'select creer_transfert($1::jsonb)', [JSON.stringify({ id: t1, source: bA, destination: bB, lignes: [{ produit_id: huile, quantite: 3 }], brouillon: true })]);
+  {
+    // Brouillon repris puis envoyé (le cas qui échouait) : par la direction, qui n'en est pas l'auteur.
+    const tb = (await creer(U.gerantB, { brouillon: true })).id;
+    await un(U.admin, 'select creer_transfert($1::jsonb)', [JSON.stringify({ id: tb, source: bA, destination: bB, lignes: [{ produit_id: huile, quantite: 2 }], brouillon: false })]);
+    verifier('un brouillon modifié puis envoyé devient une demande', (await statut(tb)) === 'demande');
+    await un(U.admin, 'select annuler_transfert($1)', [tb]);
+  }
   await en(U.gerantB, 'select soumettre_transfert($1)', [t1]);
   verifier('brouillon soumis : demande en attente', (await statut(t1)) === 'demande');
   await refuse('un transfert entre deux lieux qui ne sont pas les siens est refusé', U.vendeurC, 'select creer_transfert($1::jsonb)',
