@@ -27,7 +27,7 @@ function useMinute() {
  * - le groupe (accueil) : les volets de pilotage, puis la liste des boutiques accessibles ;
  * - une boutique (`boutique` fourni) : son tableau de bord et ses volets d'opérations.
  */
-import { BandeauFileVentes, DROIT_DU_VOLET, estRetire, SurveillanceInactivite, useDroitsRetires, useModulesRetires } from './Robustesse';
+import { BandeauFileVentes, BandeauHorloge, DROIT_DU_VOLET, estRetire, SurveillanceInactivite, useDroitsRetires, useModulesRetires } from './Robustesse';
 import { useNonLus } from './nonLus';
 
 export function Coquille({ chemin, titre, boutique = null, children }: { chemin: string; titre: string; boutique?: Lieu | null; children: ReactNode }) {
@@ -222,6 +222,7 @@ export function Coquille({ chemin, titre, boutique = null, children }: { chemin:
   return (
     <div className={'coquille' + (chemin === '/' ? ' lateral-fixe' : '')}>
       <SurveillanceInactivite />
+      <BandeauHorloge />
       <div className="bandeaux-fixes"><BandeauFileVentes /></div>
       <aside className="lateral" aria-label="Navigation">
         <div className="lateral-panneau verre menu-ecrin" data-module={module ?? undefined} style={teinteModule}>

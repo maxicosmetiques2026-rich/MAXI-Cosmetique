@@ -4,7 +4,7 @@ import { NATURE_OPERATION, reessayer, reessayerOperation, retirerDeFile, retirer
 import { Icone } from './Icone';
 import { telecharger } from './pdf';
 import { useSession } from './session';
-import { messageErreur, supabase } from './supabase';
+import { CLE_DECALAGE, messageErreur, supabase } from './supabase';
 import { confirmer } from './Confirmation';
 
 // Robustesse : droits par compte, déconnexion après inactivité, sauvegarde et
@@ -138,6 +138,29 @@ export function DroitsCompte({ profilId, nom }: { profilId: string; nom: string 
       )}
       {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}
     </section>
+  );
+}
+
+// ---- Heure du téléphone fausse --------------------------------------------------------
+// Le décalage est mesuré à chaque nouveau jeton (cf. recalerSession dans supabase.ts). Une heure fausse ne bloque plus la
+// connexion, mais elle date mal les ventes et les mouvements : on demande de la corriger.
+export function BandeauHorloge() {
+  const { session } = useSession();
+  const [ecart, setEcart] = useState(0);
+  useEffect(() => {
+    const lire = () => { try { setEcart(Number(localStorage.getItem(CLE_DECALAGE) ?? 0) || 0); } catch { /* stockage refusé */ } };
+    lire();
+    const t = setInterval(lire, 60000);
+    return () => clearInterval(t);
+  }, [session]);
+  if (!session || Math.abs(ecart) < 300) return null;
+  const minutes = Math.round(Math.abs(ecart) / 60);
+  const duree = minutes >= 90 ? `${Math.round(minutes / 60)} h` : `${minutes} min`;
+  return (
+    <div className="bandeau-horloge" role="alert">
+      <Icone nom="alerte" taille={18} />
+      <span>L'heure de ce téléphone est {ecart > 0 ? 'en avance' : 'en retard'} d'environ {duree}. Réglez-la sur « automatique » (Réglages › Général › Date et heure) : sinon les ventes seront mal datées.</span>
+    </div>
   );
 }
 

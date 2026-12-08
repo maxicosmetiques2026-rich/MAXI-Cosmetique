@@ -14,9 +14,32 @@ function stockageDisponible() {
 }
 export const stockageBloque = typeof window !== 'undefined' && !stockageDisponible();
 const memoire = new Map<string, string>();
+
+// HORLOGE DU TÉLÉPHONE DÉCALÉE (vu sur des iPhone, décembre 2026) : le serveur fixe l'heure d'expiration du jeton
+// (`expires_at`) avec SA montre. Un téléphone en avance de plus d'une heure croyait donc le jeton déjà périmé : il en
+// redemandait un nouveau trois fois par seconde, le serveur finissait par refuser (trop de demandes), la session était
+// perdue, aucune boutique ne s'affichait et l'app revenait à la connexion. On recale l'expiration sur l'horloge du
+// téléphone au moment où la session est enregistrée (maintenant + durée de validité), et on garde le décalage observé
+// pour prévenir l'utilisateur : une heure fausse fausse aussi l'heure des ventes.
+export const CLE_DECALAGE = 'maxi-decalage-horloge';
+function recalerSession(v: string): string {
+  try {
+    const s = JSON.parse(v) as { expires_at?: number; expires_in?: number; access_token?: string };
+    if (!s || typeof s.expires_in !== 'number' || typeof s.expires_at !== 'number' || !s.access_token) return v;
+    const iat = Number(JSON.parse(atob(s.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).iat);
+    // Seul un jeton qui arrive du serveur a expires_at = iat + expires_in (à la seconde près) : une session déjà recalée
+    // ne l'est jamais deux fois.
+    if (!iat || Math.abs(s.expires_at - (iat + s.expires_in)) > 2) return v;
+    const local = Math.round(Date.now() / 1000);
+    const decalage = local - iat; // heure du téléphone − heure du serveur
+    try { localStorage.setItem(CLE_DECALAGE, String(decalage)); } catch { /* stockage refusé */ }
+    if (Math.abs(decalage) <= 60) return v;
+    return JSON.stringify({ ...s, expires_at: local + s.expires_in });
+  } catch { return v; }
+}
 const stockage = {
   getItem: (k: string) => { try { return localStorage.getItem(k) ?? memoire.get(k) ?? null; } catch { return memoire.get(k) ?? null; } },
-  setItem: (k: string, v: string) => { memoire.set(k, v); try { localStorage.setItem(k, v); } catch { /* stockage refusé : la mémoire suffit */ } },
+  setItem: (k: string, v: string) => { v = recalerSession(v); memoire.set(k, v); try { localStorage.setItem(k, v); } catch { /* stockage refusé : la mémoire suffit */ } },
   removeItem: (k: string) => { memoire.delete(k); try { localStorage.removeItem(k); } catch { /* idem */ } },
 };
 
