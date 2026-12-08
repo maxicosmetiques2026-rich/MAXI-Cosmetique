@@ -5377,3 +5377,9 @@ button.lien { background: none; border: 0; padding: 0; color: inherit; font: inh
 .liste-categories-enseigne li > span { min-width: 0; }
 .liste-categories-enseigne select { flex: none; max-width: 48%; }
 :root[data-theme="sombre"] .liste-categories-enseigne li { background: rgb(255 255 255 / 0.05); }
+
+/* Arrivage : ligne dont le produit a été supprimé du catalogue */
+.ligne-op.ligne-retiree { background: rgb(253 236 234 / 0.8); border-radius: 12px; }
+.ligne-op.ligne-retiree .ligne-op-nom s { color: #b42318; }
+.alerte-lignes-retirees { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.alerte-lignes-retirees .bouton { flex: none; }

@@ -306,6 +306,19 @@ export function FormReception({ lieu, produits: produitsLieu, fermer, apres, arr
     lot: l.lot ?? '', peremption: l.peremption ?? '', prix: l.prix != null ? String(l.prix) : '',
   })));
   const [categories, setCategories] = useState<Categorie[]>([]);
+  // Lignes dont le produit a été supprimé du catalogue depuis le début de l'arrivage (ex. doublon supprimé) : le serveur
+  // refuserait la validation (« Produit inconnu ou retiré du catalogue »). On les montre avec leur nom pour les retirer.
+  const retirees = lignes.filter((l) => !produit(l.pid));
+  const [nomsRetires, setNomsRetires] = useState<Record<string, string>>({});
+  const clesRetirees = [...new Set(retirees.map((l) => l.pid))].sort().join(',');
+  useEffect(() => {
+    if (!clesRetirees) return;
+    void supabase.from('produits').select('id, nom, variante').in('id', clesRetirees.split(','))
+      .then(({ data }) => setNomsRetires(Object.fromEntries(((data ?? []) as { id: string; nom: string; variante: string | null }[]).map((x) => [x.id, x.variante ? `${x.nom} ${x.variante}` : x.nom]))));
+  }, [clesRetirees]);
+  const messageRetirees = () => `${retirees.length} ligne${retirees.length > 1 ? 's' : ''} ${retirees.length > 1 ? 'concernent des produits supprimés' : 'concerne un produit supprimé'} du catalogue depuis le début de cet arrivage`
+    + ` (${[...new Set(retirees.map((l) => nomsRetires[l.pid] ?? 'produit supprimé'))].join(', ')}) : retirez ${retirees.length > 1 ? 'ces lignes' : 'cette ligne'} et scannez le bon produit.`;
+  const retirerLignesRetirees = () => setLignes((ls) => ls.filter((l) => produit(l.pid)));
   useEffect(() => { void supabase.from('categories').select(CHAMPS_CATEGORIE).eq('actif', true).order('ordre').then(({ data }) => setCategories(categoriesDeLEnseigne((data ?? []) as Categorie[], lieu.enseigne_id))); }, [lieu.enseigne_id]);
   const cheminCat = (cid: string) => { const c = categories.find((x) => x.id === cid); const p = c?.parent_id ? categories.find((x) => x.id === c.parent_id) : null; return p ? `${p.nom} › ${c!.nom}` : c?.nom ?? ''; };
   const [inconnu, setInconnu] = useState<string | null>(null);
@@ -369,6 +382,7 @@ export function FormReception({ lieu, produits: produitsLieu, fermer, apres, arr
   function versPaiement() {
     setErreur('');
     if (!lignes.length) return setErreur('Scannez ou ajoutez au moins un produit.');
+    if (retirees.length) return setErreur(messageRetirees());
     if (lignes.some((l) => !Number.isInteger(l.quantite) || l.quantite <= 0)) return setErreur('Chaque quantité doit être un nombre entier positif.');
     if (!montantTotal && saisitAchat && total > 0) setMontantTotal(String(total));
     if (saisitAchat && !comptes.length) {
@@ -383,6 +397,7 @@ export function FormReception({ lieu, produits: produitsLieu, fermer, apres, arr
   async function valider(noterPaiement = true) {
     setErreur('');
     if (!lignes.length) return setErreur('Scannez ou ajoutez au moins un produit.');
+    if (retirees.length) return setErreur(messageRetirees());
     if (lignes.some((l) => !Number.isInteger(l.quantite) || l.quantite <= 0)) return setErreur('Chaque quantité doit être un nombre entier positif.');
     let paiement: Record<string, unknown> | null = null;
     if (noterPaiement) {
@@ -520,13 +535,19 @@ export function FormReception({ lieu, produits: produitsLieu, fermer, apres, arr
       <div className="formulaire operation">
         {categorieArrivage && <p className="puce puce-categorie-arrivage">Nouveaux produits rangés dans : <strong>{cheminCat(categorieArrivage)}</strong></p>}
         <ChampScan produits={produits} surProduit={ajouter} surInconnu={(c) => setInconnu(c)} boutonAjouter placeholder="Scannez, ou tapez le nom puis « Ajouter »" />
+        {retirees.length > 0 && (
+          <div className="alerte alerte-erreur alerte-lignes-retirees" role="alert">
+            <span>{messageRetirees()}</span>
+            <button type="button" className="bouton" onClick={retirerLignesRetirees}><Icone nom="corbeille" taille={16} /> Retirer {retirees.length > 1 ? 'ces lignes' : 'cette ligne'}</button>
+          </div>
+        )}
         <section className="tableau-lignes" aria-label="Articles reçus" ref={listeArticles}>
           {!!lignes.length && <div className="ligne-op ligne-op-tete ligne-op-arrivage" aria-hidden="true"><span>Article</span><span>Qté</span><span>Prix de vente</span><span>Coût unit.</span><span>Lot</span><span>Péremption</span><span /></div>}
           {lignes.map((l) => {
             const p = produit(l.pid);
             return (
-              <div key={l.cle} data-pid={l.pid} className={'ligne-op ligne-op-arrivage' + (dernier?.pid === l.pid ? ' ligne-scannee' : '')}>
-                <span className="ligne-op-nom">{p ? nomProduit(p) : 'Produit'}{p && p.prix_vente === 0 && !l.prix ? <small className="attention"> · prix à renseigner</small> : null}</span>
+              <div key={l.cle} data-pid={l.pid} className={'ligne-op ligne-op-arrivage' + (dernier?.pid === l.pid ? ' ligne-scannee' : '') + (p ? '' : ' ligne-retiree')}>
+                <span className="ligne-op-nom">{p ? nomProduit(p) : <><s>{nomsRetires[l.pid] ?? 'Produit'}</s> <small className="attention">· supprimé du catalogue : retirez cette ligne</small></>}{p && p.prix_vente === 0 && !l.prix ? <small className="attention"> · prix à renseigner</small> : null}</span>
                 <input type="number" className="champ-quantite" min={1} inputMode="numeric" value={l.quantite} onChange={(e) => maj(l.cle, { quantite: Math.floor(Number(e.target.value)) })} aria-label="Quantité" />
                 <input type="text" className="champ-quantite" inputMode="numeric" value={l.prix} placeholder="·" disabled={!peutPrix} onChange={(e) => maj(l.cle, { prix: e.target.value })} aria-label="Prix de vente" />
                 <input type="text" className={'champ-quantite' + (saisitAchat && lireMontant(l.cout) <= 0 ? ' cout-a-saisir' : '')} inputMode="numeric" value={saisitAchat ? l.cout : ''} placeholder={saisitAchat ? 'Coût ?' : '·'} disabled={!saisitAchat}
