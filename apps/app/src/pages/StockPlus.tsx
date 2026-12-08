@@ -10,7 +10,7 @@ import { messageErreur, supabase } from '../supabase';
 import { useSession } from '../session';
 import { avecCopie, executerOuGarder } from '../fileVentes';
 import { memeCode } from '../etiquettes';
-import { CHAMPS_CATEGORIE, categoriesDeLEnseigne, FormProduit, type Categorie, type Produit } from './Stock';
+import { CHAMPS_CATEGORIE, CHAMPS_PRODUIT, categoriesDeLEnseigne, FormProduit, type Categorie, type Produit } from './Stock';
 import { ChoixCategorie } from './Packs';
 import { confirmer } from '../Confirmation';
 
@@ -313,8 +313,14 @@ export function FormReception({ lieu, produits: produitsLieu, fermer, apres, arr
   const clesRetirees = [...new Set(retirees.map((l) => l.pid))].sort().join(',');
   useEffect(() => {
     if (!clesRetirees) return;
-    void supabase.from('produits').select('id, nom, variante').in('id', clesRetirees.split(','))
-      .then(({ data }) => setNomsRetires(Object.fromEntries(((data ?? []) as { id: string; nom: string; variante: string | null }[]).map((x) => [x.id, x.variante ? `${x.nom} ${x.variante}` : x.nom]))));
+    void supabase.from('produits').select(CHAMPS_PRODUIT + ', actif').in('id', clesRetirees.split(','))
+      .then(({ data }) => {
+        const l = (data ?? []) as unknown as (Produit & { actif: boolean })[];
+        setNomsRetires(Object.fromEntries(l.map((x) => [x.id, x.variante ? `${x.nom} ${x.variante}` : x.nom])));
+        // Produit remis au catalogue depuis le chargement de l'écran : il redevient utilisable sans recharger.
+        const revenus = l.filter((x) => x.actif).map((x) => ({ ...x, prix_achat: x.prix_achat ?? null }));
+        if (revenus.length) setCrees((c) => [...c, ...revenus.filter((x) => !c.some((y) => y.id === x.id))]);
+      });
   }, [clesRetirees]);
   const messageRetirees = () => `${retirees.length} ligne${retirees.length > 1 ? 's' : ''} ${retirees.length > 1 ? 'concernent des produits supprimés' : 'concerne un produit supprimé'} du catalogue depuis le début de cet arrivage`
     + ` (${[...new Set(retirees.map((l) => nomsRetires[l.pid] ?? 'produit supprimé'))].join(', ')}) : retirez ${retirees.length > 1 ? 'ces lignes' : 'cette ligne'} et scannez le bon produit.`;
