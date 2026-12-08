@@ -97,6 +97,8 @@ export function Caisse({ lieu }: { lieu: Lieu }) {
   const [telephone, setTelephone] = useState('');
   const [recherche, setRecherche] = useState('');
   const [categorie, setCategorie] = useState('');
+  // Par défaut la caisse ne montre que ce qui est en stock ; « Tous » montre aussi les ruptures.
+  const [toutVoir, setToutVoir] = useState(false);
   const [message, setMessage] = useState<{ texte: string; erreur?: boolean } | null>(null);
   const [fenetre, setFenetre] = useState<null | 'paiement' | 'scan' | 'attente' | 'mouvement' | 'cloture' | 'clotures'>(null);
   const [recu, setRecu] = useState<string | null>(null);
@@ -242,10 +244,11 @@ export function Caisse({ lieu }: { lieu: Lieu }) {
   const racine = (id: string): string => { const c = categories.find((x) => x.id === id); return c?.parent_id ? racine(c.parent_id) : id; };
   const visibles = useMemo(() => {
     const q = recherche.trim().toLowerCase();
-    return (articles ?? []).filter((a) => (!categorie || (categorie === PACKS ? !!a.est_pack : racine(a.categorie_id) === categorie))
+    return (articles ?? []).filter((a) => (toutVoir || q || (a.quantite > 0 && !a.vente_bloquee))
+      && (!categorie || (categorie === PACKS ? !!a.est_pack : racine(a.categorie_id) === categorie))
       && (!q || [a.nom, a.marque, a.variante, a.code_barres].some((x) => x?.toLowerCase().includes(q))));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [articles, recherche, categorie, categories]);
+  }, [articles, recherche, categorie, categories, toutVoir]);
 
   function validerRecherche(e: FormEvent) {
     e.preventDefault();
@@ -340,10 +343,11 @@ export function Caisse({ lieu }: { lieu: Lieu }) {
             </button>
           </form>
           <div className="puces-categories caisse-categories" role="group" aria-label="Catégories">
-            <button type="button" className="puce-categorie" aria-pressed={!categorie} onClick={() => setCategorie('')}>Tout</button>
-            {nbPacks > 0 && <button type="button" className="puce-categorie puce-packs" aria-pressed={categorie === PACKS} onClick={() => setCategorie(PACKS)}>
+            <button type="button" className="puce-categorie" aria-pressed={!categorie && !toutVoir} onClick={() => { setCategorie(''); setToutVoir(false); }}>En stock</button>
+            <button type="button" className="puce-categorie" aria-pressed={!categorie && toutVoir} onClick={() => { setCategorie(''); setToutVoir(true); }}>Tous</button>
+            {nbPacks > 0 && <button type="button" className="puce-categorie puce-packs" aria-pressed={categorie === PACKS} onClick={() => { setCategorie(PACKS); setToutVoir(false); }}>
               <Icone nom="boutiques" taille={15} /> Packs <span className="puce-compte">{nbPacks}</span></button>}
-            {parents.filter((c) => (articles ?? []).some((a) => racine(a.categorie_id) === c.id)).map((c) => <button key={c.id} type="button" className="puce-categorie" aria-pressed={categorie === c.id} onClick={() => setCategorie(c.id)}>{c.nom}</button>)}
+            {parents.filter((c) => (articles ?? []).some((a) => racine(a.categorie_id) === c.id)).map((c) => <button key={c.id} type="button" className="puce-categorie" aria-pressed={categorie === c.id} onClick={() => { setCategorie(c.id); setToutVoir(false); }}>{c.nom}</button>)}
           </div>
           <div className="caisse-produits">
             {visibles.slice(0, 80).map((a) => {
