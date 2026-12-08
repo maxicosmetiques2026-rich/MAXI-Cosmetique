@@ -5,6 +5,18 @@ import { Logo, salutation } from '../Marque';
 import { useSession } from '../session';
 import { configurationManquante, stockageBloque } from '../supabase';
 
+declare const __VERSION_APP__: string;
+
+// Sur l'écran de connexion aussi : un téléphone resté sur une ancienne version (copie hors connexion) peut se mettre à jour.
+async function mettreAJourApp() {
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    await reg?.update();
+    reg?.waiting?.postMessage('ACTIVER_MISE_A_JOUR');
+  } catch { /* hors connexion */ }
+  location.reload();
+}
+
 export function Connexion() {
   const { connecter } = useSession();
   const [identifiant, setIdentifiant] = useState('');
@@ -79,6 +91,10 @@ export function Connexion() {
           <Logo enseigne="maxi" />
           <span className="bazar"><Logo enseigne="bazar" /></span>
         </div>
+        <p className="discret petit" style={{ textAlign: 'center', margin: 0 }}>
+          Version du {__VERSION_APP__} ·{' '}
+          <button type="button" className="bouton-texte" onClick={() => void mettreAJourApp()}>Mettre à jour l’app</button>
+        </p>
       </div>
       {/* En bas de l'écran : dans la boutique, la vendeuse accueille une cliente au comptoir */}
       <div className="connexion-scene" aria-hidden="true"><SceneBoutique ouvert /></div>

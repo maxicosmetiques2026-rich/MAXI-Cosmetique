@@ -142,7 +142,7 @@ export function DroitsCompte({ profilId, nom }: { profilId: string; nom: string 
 }
 
 // ---- Heure du téléphone fausse --------------------------------------------------------
-// Le décalage est mesuré à chaque nouveau jeton (cf. recalerSession dans supabase.ts). Une heure fausse ne bloque plus la
+// Le décalage est mesuré à chaque nouveau jeton (cf. noterDecalage dans supabase.ts). Une heure fausse ne bloque plus la
 // connexion, mais elle date mal les ventes et les mouvements : on demande de la corriger.
 export function BandeauHorloge() {
   const { session } = useSession();

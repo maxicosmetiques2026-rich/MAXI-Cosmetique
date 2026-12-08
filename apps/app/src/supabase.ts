@@ -22,24 +22,52 @@ const memoire = new Map<string, string>();
 // téléphone au moment où la session est enregistrée (maintenant + durée de validité), et on garde le décalage observé
 // pour prévenir l'utilisateur : une heure fausse fausse aussi l'heure des ventes.
 export const CLE_DECALAGE = 'maxi-decalage-horloge';
-function recalerSession(v: string): string {
+// 2e version (le recalage à l'enregistrement ne suffisait pas sur tous les iPhone) : on mesure le décalage
+// « heure du téléphone − heure du serveur » à chaque NOUVEAU jeton reçu (iat = heure du serveur), et c'est à la
+// LECTURE que l'expiration est recalculée : expires_at = exp du jeton + décalage. Quelle que soit la façon dont
+// la session a été enregistrée (ancienne version de l'app comprise), la bibliothèque voit toujours la bonne échéance.
+function lireJeton(jeton: string): { iat: number; exp: number } | null {
   try {
-    const s = JSON.parse(v) as { expires_at?: number; expires_in?: number; access_token?: string };
-    if (!s || typeof s.expires_in !== 'number' || typeof s.expires_at !== 'number' || !s.access_token) return v;
-    const iat = Number(JSON.parse(atob(s.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).iat);
-    // Seul un jeton qui arrive du serveur a expires_at = iat + expires_in (à la seconde près) : une session déjà recalée
-    // ne l'est jamais deux fois.
-    if (!iat || Math.abs(s.expires_at - (iat + s.expires_in)) > 2) return v;
-    const local = Math.round(Date.now() / 1000);
-    const decalage = local - iat; // heure du téléphone − heure du serveur
-    try { localStorage.setItem(CLE_DECALAGE, String(decalage)); } catch { /* stockage refusé */ }
-    if (Math.abs(decalage) <= 60) return v;
-    return JSON.stringify({ ...s, expires_at: local + s.expires_in });
+    const b64 = jeton.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const p = JSON.parse(atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4))) as { iat?: number; exp?: number };
+    return typeof p.iat === 'number' && typeof p.exp === 'number' ? { iat: p.iat, exp: p.exp } : null;
+  } catch { return null; }
+}
+let decalage: { d: number; recu: number } | null = (() => {
+  try { const v = JSON.parse(localStorage.getItem(CLE_DECALAGE + '-v2') ?? 'null'); return v && typeof v.d === 'number' ? v : null; } catch { return null; }
+})();
+function noterDecalage(jeton: string) {
+  const j = lireJeton(jeton);
+  if (!j) return;
+  const local = Math.round(Date.now() / 1000);
+  decalage = { d: local - j.iat, recu: local };
+  try { localStorage.setItem(CLE_DECALAGE + '-v2', JSON.stringify(decalage)); localStorage.setItem(CLE_DECALAGE, String(decalage.d)); } catch { /* stockage refusé */ }
+}
+function ajusterSession(v: string | null): string | null {
+  if (!v || !decalage) return v;
+  try {
+    const s = JSON.parse(v) as { access_token?: string; expires_at?: number };
+    if (!s?.access_token) return v;
+    const j = lireJeton(s.access_token);
+    if (!j) return v;
+    // Horloge remise à l'heure (recul) depuis la mesure : le décalage noté ne vaut plus, on s'en tient au serveur.
+    const d = Date.now() / 1000 < decalage.recu - 120 ? 0 : decalage.d;
+    if (Math.abs(d) <= 60) return v;
+    return JSON.stringify({ ...s, expires_at: j.exp + d });
   } catch { return v; }
 }
+function jetonDe(v: string | null): string | undefined {
+  try { return v ? (JSON.parse(v) as { access_token?: string }).access_token : undefined; } catch { return undefined; }
+}
+const brut = (k: string) => { try { return localStorage.getItem(k) ?? memoire.get(k) ?? null; } catch { return memoire.get(k) ?? null; } };
 const stockage = {
-  getItem: (k: string) => { try { return localStorage.getItem(k) ?? memoire.get(k) ?? null; } catch { return memoire.get(k) ?? null; } },
-  setItem: (k: string, v: string) => { v = recalerSession(v); memoire.set(k, v); try { localStorage.setItem(k, v); } catch { /* stockage refusé : la mémoire suffit */ } },
+  getItem: (k: string) => ajusterSession(brut(k)),
+  setItem: (k: string, v: string) => {
+    const jeton = jetonDe(v);
+    if (jeton && jeton !== jetonDe(brut(k))) noterDecalage(jeton);
+    memoire.set(k, v);
+    try { localStorage.setItem(k, v); } catch { /* stockage refusé : la mémoire suffit */ }
+  },
   removeItem: (k: string) => { memoire.delete(k); try { localStorage.removeItem(k); } catch { /* idem */ } },
 };
 

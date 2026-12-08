@@ -38,4 +38,6 @@ export default defineConfig({
   // Sous Windows, la surveillance native des fichiers décroche parfois : on la remplace par une vérification régulière.
   server: { port: 5190, strictPort: true, watch: { usePolling: true, interval: 300 } },
   preview: { port: 5191, strictPort: true },
+  // Version affichée sous l'écran de connexion : permet de vérifier qu'un téléphone a bien reçu la dernière mise à jour.
+  define: { __VERSION_APP__: JSON.stringify(new Date().toLocaleString('fr-FR', { timeZone: 'Africa/Abidjan', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) },
 });
