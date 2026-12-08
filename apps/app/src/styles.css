@@ -5370,3 +5370,10 @@ button.lien { background: none; border: 0; padding: 0; color: inherit; font: inh
   background: #fff4e5; color: #8a4b08; border: 1px solid #f5c78a; box-shadow: 0 16px 34px -18px rgb(60 35 10 / 0.6); font-size: 13.5px; font-weight: 600; line-height: 1.35; }
 .bandeau-horloge svg { flex: none; margin-top: 1px; }
 :root[data-theme="sombre"] .bandeau-horloge { background: #3a2a14; color: #f6c784; border-color: #6b4a1c; }
+
+/* Paramètres › Catégories par enseigne */
+.liste-categories-enseigne { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.liste-categories-enseigne li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px; border-radius: 12px; background: rgb(255 255 255 / 0.6); }
+.liste-categories-enseigne li > span { min-width: 0; }
+.liste-categories-enseigne select { flex: none; max-width: 48%; }
+:root[data-theme="sombre"] .liste-categories-enseigne li { background: rgb(255 255 255 / 0.05); }

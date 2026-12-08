@@ -14,6 +14,7 @@ import { estOuverteMaintenant, lireHoraires } from '../horaires';
 import { bip, codeScanne, ScanCamera, useDouchette } from '../Scanner';
 import { useSession } from '../session';
 import { messageErreur, supabase } from '../supabase';
+import { CHAMPS_CATEGORIE, categoriesDeLEnseigne } from '../categories';
 import { ChoixClient, lireCopieClients, nomClient, type Client, type Situation } from './Clients';
 import { confirmer } from '../Confirmation';
 
@@ -26,7 +27,7 @@ interface Article {
   categorie_id: string; prix: number; prix_normal: number; en_promo: boolean; quantite: number;
   vente_bloquee?: boolean; motif_blocage?: string | null; prix_minimum?: number | null; est_pack?: boolean;
 }
-interface Categorie { id: string; nom: string; parent_id: string | null }
+interface Categorie { id: string; nom: string; parent_id: string | null; enseigne_id?: string | null }
 interface LignePanier { pid: string; nom: string; prix: number; qte: number; remise: number; stock: number; minimum?: number | null }
 interface PanierAttente { id: string; nom: string; cree_le: string; lignes: LignePanier[]; remise: RemisePanier; client: string; telephone: string; fiche?: ClientCaisse | null }
 interface ClientCaisse { c: Client; s: Situation | null }
@@ -170,17 +171,25 @@ export function Caisse({ lieu }: { lieu: Lieu }) {
   const chargerArticles = useCallback(async () => {
     const [c, k] = await Promise.all([
       supabase.rpc('catalogue_boutique', { p_boutique: lieu.id }),
-      supabase.from('categories').select('id, nom, parent_id').eq('actif', true).order('ordre').order('nom'),
+      supabase.from('categories').select(CHAMPS_CATEGORIE).eq('actif', true).order('ordre').order('nom'),
     ]);
     if (c.error) {
       const copie = erreurReseau(c.error) ? lireCopie<{ articles: Article[]; categories: Categorie[] }>(lieu.id + '-articles') : null;
       if (copie) { setArticles(copie.donnees.articles); setCategories(copie.donnees.categories); setHorsLigne(true); return; }
       setErreurChargement(messageErreur(c.error)); return;
     }
-    setArticles((c.data as Article[]) ?? []);
-    setCategories((k.data as Categorie[]) ?? []);
-    garderCopie(lieu.id + '-articles', { articles: c.data, categories: k.data ?? [] });
-  }, [lieu.id]);
+    // Caisse du Bazar : seulement ses catégories et ses articles (pas ceux de MAXI Cosmétique), et inversement.
+    // Un article d'une catégorie commune (« Sans catégorie ») n'apparaît que s'il a du stock ici.
+    const toutes = (k.data as Categorie[]) ?? [];
+    const cats = categoriesDeLEnseigne(toutes, lieu.enseigne_id);
+    const autres = new Set(toutes.filter((x) => !cats.includes(x)).map((x) => x.id));
+    const communes = new Set(cats.filter((x) => !x.enseigne_id).map((x) => x.id));
+    const arts = ((c.data as Article[]) ?? []).filter((a) => !autres.has(a.categorie_id)
+      && !(lieu.enseigne_id && communes.has(a.categorie_id) && !a.est_pack && a.quantite <= 0));
+    setArticles(arts);
+    setCategories(cats);
+    garderCopie(lieu.id + '-articles', { articles: arts, categories: cats });
+  }, [lieu.id, lieu.enseigne_id]);
   useEffect(() => { void chargerEtat(); void chargerArticles(); }, [chargerEtat, chargerArticles]);
   // Copie des clients (soldes, points, avoirs) pour vendre à crédit sans réseau.
   useEffect(() => {

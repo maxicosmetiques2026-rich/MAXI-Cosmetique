@@ -15,13 +15,15 @@ import { estRetire, useDroitsRetires } from '../Robustesse';
 import { HistoriqueProduit, libelleMouvement, Pertes } from './Pertes';
 import { FenetreEtiquettes, type OrigineEtiquettes } from './Etiquettes';
 import { ChoixCategorie, DetailPack, FormPack } from './Packs';
+import { CHAMPS_CATEGORIE, categoriesDeLEnseigne } from '../categories';
+export { CHAMPS_CATEGORIE, categoriesDeLEnseigne };
 import { Alertes, envoyerPhoto, FormReception, Fournisseurs, Inventaires, LotsProduit, PhotoProduit, Receptions, useArrivages, useFournisseurs, type Arrivage } from './StockPlus';
 
 // Stock d'une boutique ou d'un magasin : les produits par catégorie, la quantité de chacun,
 // la recherche, et l'historique des mouvements filtré par date.
 // Au magasin : sortie d'un produit ou d'un lot vers une boutique, ou vente directe.
 
-export interface Categorie { id: string; nom: string; parent_id: string | null }
+export interface Categorie { id: string; nom: string; parent_id: string | null; enseigne_id?: string | null }
 export interface Produit {
   id: string; nom: string; marque: string | null; variante: string | null; code_barres: string | null; prix_vente: number; prix_achat: number | null; categorie_id: string;
   reference?: string | null; description?: string | null; fournisseur_id?: string | null; photo_url?: string | null; prix_minimum?: number | null; est_pack?: boolean;
@@ -105,7 +107,7 @@ export function Stock({ lieu }: { lieu: Lieu }) {
       avecCopie('stock-produits', () => supabase.from('produits').select(CHAMPS_PRODUIT).eq('actif', true).order('nom').limit(5000)),
       chargerCouts(),
       avecCopie(`stock-${lieu.id}`, () => supabase.from('stocks').select('produit_id, quantite, seuil_alerte').eq('boutique_id', lieu.id)),
-      avecCopie('stock-categories', () => supabase.from('categories').select('id, nom, parent_id').eq('actif', true).order('ordre').order('nom')),
+      avecCopie('stock-categories-v2', () => supabase.from('categories').select(CHAMPS_CATEGORIE).eq('actif', true).order('ordre').order('nom')),
       avecCopie('stock-seuil', () => supabase.from('parametres').select('valeur').eq('cle', 'seuil_critique_defaut').maybeSingle()),
     ]);
     const mi: Record<string, Ici> = {};
@@ -114,14 +116,18 @@ export function Stock({ lieu }: { lieu: Lieu }) {
     const err = c.error ?? p.error ?? s.error;
     if (err) setErreur(messageErreur(err));
     setCopieDu(s.copie ?? null);
-    setCategories((c.data as Categorie[]) ?? []);
-    setProduits(avecCouts(((p.data ?? []) as Omit<Produit, 'prix_achat'>[]) as Produit[], couts));
+    // Seules les catégories de l'enseigne de ce lieu (et les communes) : le Bazar ne mélange pas les produits de MAXI.
+    const toutes = (c.data as Categorie[]) ?? [];
+    const cats = categoriesDeLEnseigne(toutes, lieu.enseigne_id);
+    const autres = new Set(toutes.filter((x) => !cats.includes(x)).map((x) => x.id));
+    setCategories(cats);
+    setProduits(avecCouts(((p.data ?? []) as Omit<Produit, 'prix_achat'>[]) as Produit[], couts).filter((x) => !autres.has(x.categorie_id)));
     const m: Record<string, { quantite: number; seuil: number }> = {};
     for (const x of (s.data ?? []) as { produit_id: string; quantite: number; seuil_alerte: number }[]) m[x.produit_id] = { quantite: x.quantite, seuil: x.seuil_alerte };
     setStocks(m);
     setSeuilDefaut(Number((r.data as { valeur?: unknown } | null)?.valeur ?? 0));
     setChargement(false);
-  }, [lieu.id]);
+  }, [lieu.id, lieu.enseigne_id]);
   useEffect(() => { void charger(); }, [charger]);
 
   const parents = categories.filter((c) => !c.parent_id);
@@ -144,6 +150,9 @@ export function Stock({ lieu }: { lieu: Lieu }) {
   const visibles = useMemo(() => {
     const q = recherche.trim().toLowerCase();
     return produits.filter((p) => {
+      // Produit d'une catégorie commune (« Sans catégorie ») : affiché seulement s'il a déjà du stock dans ce lieu,
+      // sinon les produits sans catégorie de l'autre enseigne s'y mêleraient.
+      if (lieu.enseigne_id && !stocks[p.id] && !categories.find((x) => x.id === p.categorie_id)?.enseigne_id) return false;
       if (dispo === 'stock' && qte(p.id) <= 0) return false;
       if (dispo === 'rupture' && qte(p.id) > 0) return false;
       if (dispo === 'faible' && !(qte(p.id) > 0 && seuil(p.id) > 0 && qte(p.id) <= seuil(p.id))) return false;
@@ -228,7 +237,7 @@ export function Stock({ lieu }: { lieu: Lieu }) {
 
       {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}
       {copieDu && <p className="alerte alerte-hors-ligne" role="status"><Icone nom="alerte" taille={16} /> Hors connexion : stock tel qu’il était le {new Date(copieDu).toLocaleString('fr-FR')}. Réceptions, comptages et pertes sont gardés sur cet appareil et partiront au retour du réseau.</p>}
-      {formulaire === 'categorie' && <Fenetre titre="Nouvelle catégorie" icone="ajouter" fermer={() => setFormulaire(null)}><FormCategorie parents={parents} fermer={() => setFormulaire(null)} apres={charger} /></Fenetre>}
+      {formulaire === 'categorie' && <Fenetre titre="Nouvelle catégorie" icone="ajouter" fermer={() => setFormulaire(null)}><FormCategorie parents={parents} enseigne={lieu.enseigne_id} fermer={() => setFormulaire(null)} apres={charger} /></Fenetre>}
       {formulaire === 'produit' && <Fenetre titre="Nouveau produit" icone="stock" fermer={() => setFormulaire(null)}><FormProduit categories={categories} chemin={cheminCategorie} fermer={() => setFormulaire(null)} apres={charger} /></Fenetre>}
       {edition && <Fenetre titre="Modifier le produit" icone="crayon" fermer={() => setEdition(null)}><FormProduit produit={edition} categories={categories} chemin={cheminCategorie} fermer={() => setEdition(null)} apres={charger}
         stockIci={peutGererStock && !edition.est_pack ? { lieu, quantite: qte(edition.id) } : undefined} /></Fenetre>}
@@ -641,7 +650,7 @@ export function OperationStock({ type, lieu, produits, qte, chemin, fermer, apre
   );
 }
 
-function FormCategorie({ parents, fermer, apres }: { parents: Categorie[]; fermer: () => void; apres: () => Promise<void> }) {
+function FormCategorie({ parents, enseigne, fermer, apres }: { parents: Categorie[]; enseigne: string | null; fermer: () => void; apres: () => Promise<void> }) {
   // « Sans catégorie » est une catégorie d'attente : on n'y range pas de sous-catégorie.
   const principales = parents.filter((c) => c.nom !== 'Sans catégorie');
   const [nom, setNom] = useState('');
@@ -652,7 +661,7 @@ function FormCategorie({ parents, fermer, apres }: { parents: Categorie[]; ferme
     e.preventDefault();
     if (nom.trim().length < 2) return setErreur('Le nom fait au moins 2 caractères.');
     if (genre === 'sous' && !parent) return setErreur('Choisissez la catégorie qui contiendra cette sous-catégorie.');
-    const { error } = await supabase.rpc('enregistrer_categorie', { p_id: null, p_nom: nom.trim(), p_parent: genre === 'sous' ? parent : null, p_ordre: 0 });
+    const { error } = await supabase.rpc('enregistrer_categorie', { p_id: null, p_nom: nom.trim(), p_parent: genre === 'sous' ? parent : null, p_ordre: 0, p_enseigne: enseigne });
     if (error) return setErreur(error.code === '23505' ? 'Cette catégorie existe déjà.' : messageErreur(error));
     await apres(); fermer();
   }

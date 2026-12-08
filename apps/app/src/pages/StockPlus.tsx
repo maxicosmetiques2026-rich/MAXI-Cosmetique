@@ -10,7 +10,7 @@ import { messageErreur, supabase } from '../supabase';
 import { useSession } from '../session';
 import { avecCopie, executerOuGarder } from '../fileVentes';
 import { memeCode } from '../etiquettes';
-import { FormProduit, type Categorie, type Produit } from './Stock';
+import { CHAMPS_CATEGORIE, categoriesDeLEnseigne, FormProduit, type Categorie, type Produit } from './Stock';
 import { ChoixCategorie } from './Packs';
 import { confirmer } from '../Confirmation';
 
@@ -306,7 +306,7 @@ export function FormReception({ lieu, produits: produitsLieu, fermer, apres, arr
     lot: l.lot ?? '', peremption: l.peremption ?? '', prix: l.prix != null ? String(l.prix) : '',
   })));
   const [categories, setCategories] = useState<Categorie[]>([]);
-  useEffect(() => { void supabase.from('categories').select('id, nom, parent_id').eq('actif', true).order('ordre').then(({ data }) => setCategories((data ?? []) as Categorie[])); }, []);
+  useEffect(() => { void supabase.from('categories').select(CHAMPS_CATEGORIE).eq('actif', true).order('ordre').then(({ data }) => setCategories(categoriesDeLEnseigne((data ?? []) as Categorie[], lieu.enseigne_id))); }, [lieu.enseigne_id]);
   const cheminCat = (cid: string) => { const c = categories.find((x) => x.id === cid); const p = c?.parent_id ? categories.find((x) => x.id === c.parent_id) : null; return p ? `${p.nom} › ${c!.nom}` : c?.nom ?? ''; };
   const [inconnu, setInconnu] = useState<string | null>(null);
   const cleCategorie = 'maxi-arrivage-categorie-' + id.current;

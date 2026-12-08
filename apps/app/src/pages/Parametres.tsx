@@ -48,6 +48,7 @@ import { confirmer } from '../Confirmation';
 const ONGLETS_PARAMETRES = [
   { id: 'boutiques', libelle: 'Boutiques', icone: 'boutiques' },
   { id: 'promotions', libelle: 'Promotions', icone: 'tendance' },
+  { id: 'categories', libelle: 'Catégories', icone: 'stock' },
   { id: 'caisse', libelle: 'Caisse et ticket', icone: 'caisse' },
   { id: 'regles', libelle: 'Remises et règles', icone: 'reglages' },
   { id: 'notifications', libelle: 'Notifications', icone: 'cloche' },
@@ -200,6 +201,8 @@ export function Parametres() {
           : <div className="vide"><p>Aucune promotion générale n’est disponible.</p></div>}
         <PromotionsCategories />
       </>}
+
+      {onglet === 'categories' && <CategoriesParEnseigne enseignes={enseignes} />}
 
       {onglet === 'caisse' && <TicketEtPaiements reglages={reglages} apres={(cle, v) => setReglages((l) => l.map((x) => (x.cle === cle ? { ...x, valeur: v } : x)))} />}
 
@@ -712,6 +715,63 @@ function PromotionsCategories() {
         </ul>
       )}
       {promos && !promos.length && <p className="discret petit">Aucune réduction par catégorie pour l’instant.</p>}
+    </section>
+  );
+}
+
+/** Enseigne de chaque catégorie principale (ses sous-catégories suivent) : une boutique ne montre que les catégories de son
+ *  enseigne, plus les catégories communes. Ainsi le Bazar ne mélange pas ses articles avec ceux de MAXI Cosmétique. */
+function CategoriesParEnseigne({ enseignes }: { enseignes: Enseigne[] }) {
+  const [categories, setCategories] = useState<{ id: string; nom: string; parent_id: string | null; enseigne_id: string | null }[] | null>(null);
+  const [erreur, setErreur] = useState('');
+  const [enCours, setEnCours] = useState<string | null>(null);
+  const charger = useCallback(async () => {
+    const { data, error } = await supabase.from('categories').select('id, nom, parent_id, enseigne_id').eq('actif', true).order('nom');
+    if (error) setErreur(messageErreur(error));
+    setCategories((data ?? []) as NonNullable<typeof categories>);
+  }, []);
+  useEffect(() => { void charger(); }, [charger]);
+  async function changer(id: string, enseigne: string) {
+    setErreur(''); setEnCours(id);
+    const { error } = await supabase.rpc('changer_enseigne_categorie', { p_categorie: id, p_enseigne: enseigne || null });
+    setEnCours(null);
+    if (error) return setErreur(messageErreur(error));
+    await charger();
+  }
+  if (!categories) return <p className="discret">Chargement…</p>;
+  const principales = categories.filter((c) => !c.parent_id);
+  const groupes = [...enseignes.map((e) => ({ id: e.id, nom: e.nom })), { id: '', nom: 'Communes à toutes les enseignes' }];
+  return (
+    <section className="pile-serree">
+      <h2 className="titre-section">Catégories par enseigne</h2>
+      <p className="discret petit">Chaque boutique ne voit que les catégories de son enseigne (stock, caisse, arrivages, inventaires), plus les catégories communes.
+        Une sous-catégorie suit toujours sa catégorie principale. Une catégorie créée depuis une boutique appartient à l’enseigne de cette boutique.</p>
+      {erreur && <p className="erreur" role="alert">{erreur}</p>}
+      {groupes.map((g) => {
+        const liste = principales.filter((c) => (c.enseigne_id ?? '') === g.id);
+        if (!liste.length && !g.id) return null;
+        return (
+          <div key={g.id || 'communes'} className="carte pile-serree">
+            <h3>{g.nom} <small className="discret">· {liste.length} catégorie{liste.length > 1 ? 's' : ''}</small></h3>
+            {!liste.length && <p className="discret petit">Aucune catégorie.</p>}
+            <ul className="liste-categories-enseigne">
+              {liste.map((c) => {
+                const sous = categories.filter((x) => x.parent_id === c.id).map((x) => x.nom);
+                return (
+                  <li key={c.id}>
+                    <span><strong>{c.nom}</strong>{sous.length > 0 && <small className="discret"> · {sous.join(', ')}</small>}</span>
+                    <select aria-label={`Enseigne de ${c.nom}`} value={c.enseigne_id ?? ''} disabled={enCours === c.id || c.nom === 'Sans catégorie'}
+                      onChange={(e) => void changer(c.id, e.target.value)}>
+                      {enseignes.map((e) => <option key={e.id} value={e.id}>{e.nom}</option>)}
+                      <option value="">Commune</option>
+                    </select>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })}
     </section>
   );
 }

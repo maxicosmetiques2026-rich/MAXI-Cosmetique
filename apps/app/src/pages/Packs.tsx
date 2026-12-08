@@ -46,9 +46,11 @@ export function ChoixCategorie({ categories, valeur, onChange, chemin, videLibel
   async function creer() {
     setErreur('');
     if (nom.trim().length < 2) return setErreur('Le nom fait au moins 2 caractères.');
-    const { data, error } = await supabase.rpc('enregistrer_categorie', { p_id: null, p_nom: nom.trim(), p_parent: parent || null, p_ordre: 0 });
+    // Créée pour l'enseigne du lieu : la liste reçue ne contient que ses catégories (et les communes).
+    const enseigne = categories.find((c) => c.enseigne_id)?.enseigne_id ?? null;
+    const { data, error } = await supabase.rpc('enregistrer_categorie', { p_id: null, p_nom: nom.trim(), p_parent: parent || null, p_ordre: 0, p_enseigne: enseigne });
     if (error) return setErreur(error.code === '23505' ? 'Cette catégorie existe déjà.' : messageErreur(error));
-    const c = { id: data as string, nom: nom.trim(), parent_id: parent || null };
+    const c = { id: data as string, nom: nom.trim(), parent_id: parent || null, enseigne_id: enseigne };
     setAjoutees((a) => [...a, c]); onChange(c.id); setCreation(false); setNom(''); setParent('');
   }
   return (
