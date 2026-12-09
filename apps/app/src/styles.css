@@ -239,6 +239,7 @@ button, a, [role="button"] { touch-action: manipulation; user-select: none; -web
 .alerte-erreur { background: var(--err-doux); color: var(--err); }
 .alerte-attention { background: var(--warn-doux); color: var(--warn); }
 .alerte-succes { background: color-mix(in srgb, var(--ok) 14%, var(--panel)); color: var(--ok); }
+.alerte-info { background: color-mix(in srgb, #2563eb 10%, var(--panel)); color: color-mix(in srgb, #1d4ed8 85%, var(--ink)); border: 1px solid color-mix(in srgb, #2563eb 22%, transparent); }
 
 /* ---- Logo : halo d'or qui tourne autour (signature) ---- */
 .logo-ecrin { position: relative; display: grid; place-items: center; isolation: isolate; }

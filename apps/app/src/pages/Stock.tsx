@@ -381,7 +381,7 @@ export function Stock({ lieu }: { lieu: Lieu }) {
           </>}
         </>
       ) : onglet === 'mouvements' ? <Mouvements lieu={lieu.id} produits={produits} />
-        : onglet === 'receptions' ? <ReceptionsTransferts lieu={lieu} />
+        : onglet === 'receptions' ? <ReceptionsTransferts lieu={lieu} versArrivages={peutGererStock || voitFournisseurs ? () => setOnglet('arrivages') : undefined} />
         : onglet === 'arrivages' ? <Receptions lieu={lieu} produits={produits} peutCorriger={gerante} nouvelle={peutGererStock ? () => setReception(true) : undefined}
             etiquettes={peutGererStock || gerante ? (l, r) => setEtiquettes({ initial: l, origine: 'reception', reception: r }) : undefined} />
         : onglet === 'inventaires' ? <Inventaires lieu={lieu} produits={produits} categories={categories} peutLancer={peutGererStock} peutValider={gerante} />

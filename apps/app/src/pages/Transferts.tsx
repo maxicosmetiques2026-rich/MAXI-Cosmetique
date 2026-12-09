@@ -514,7 +514,7 @@ function DetailTransfert({ id, fermer, apres }: { id: string; fermer: () => void
         cible={(l) => l.quantite_validee ?? l.quantite_demandee} bouton="Valider la préparation" fermer={() => setAction(null)}
         envoyer={(q, obs) => supabase.rpc('preparer_transfert', { p_transfert: t.id, p_lignes: q.map((x) => ({ produit_id: x.produit_id, quantite: x.recue })), p_observation: obs || null })} fait={fini} />}
       {action === 'expedier' && <FormExpedier t={t} lignes={lignes} fermer={() => setAction(null)} fait={fini} />}
-      {action === 'recevoir' && <FormScan titre="Réceptionner" aide="Scannez chaque article reçu ; indiquez les articles abîmés. Une réception partielle laisse le reste en transit." lignes={lignes}
+      {action === 'recevoir' && <FormScan titre={`Réception du transfert N° ${t.numero}`} aide="Vous enregistrez un transfert reçu : scannez chaque article, indiquez les articles abîmés. Une réception partielle laisse le reste en transit." lignes={lignes}
         cible={(l) => reste(l)} reception bouton="Valider la réception" fermer={() => setAction(null)}
         envoyer={(q, obs, partielle) => supabase.rpc('receptionner_transfert', { p_transfert: t.id, p_lignes: q, p_partielle: !!partielle, p_observation: obs || null })} fait={fini} />}
       {action === 'regulariser' && <FormRegulariser t={t} lignes={lignes} fermer={() => setAction(null)} fait={fini} />}
@@ -590,7 +590,10 @@ function FormScan({ titre, aide, lignes, cible, bouton, reception, fermer, envoy
         }}>{bouton}</button></>}>
       <div className="formulaire">
         {/* Un produit scanné qui n'est pas dans la liste est refusé par ChampScan (code inconnu) ou signalé ici. */}
-        <ChampScan produits={produits} surProduit={scan} placeholder="Scanner chaque article (+1)" />
+        {reception && <p className="alerte alerte-info petit">Seuls les produits de ce transfert peuvent être reçus ici. Un produit absent du catalogue ne vient pas d’un transfert :
+          enregistrez-le par un <strong>arrivage</strong> (Stock › Arrivages › Nouvel arrivage).</p>}
+        <ChampScan produits={produits} surProduit={scan} placeholder="Scanner chaque article (+1)"
+          surInconnu={reception ? (c) => setAlerte(`Code ${c} : ce produit ne fait pas partie de ce transfert. S’il n’existe pas au catalogue, enregistrez-le par un arrivage (Stock › Arrivages), pas par une réception.`) : undefined} />
         {alerte && <p className="alerte alerte-erreur" role="alert">{alerte}</p>}
         <div className="table-rapport-zone">
           <table className="table-rapport">
@@ -774,7 +777,7 @@ export function RoutesTransfert() {
 // Une réception = des produits arrivés par TRANSFERT depuis une autre boutique ou un magasin : ils existent déjà au
 // catalogue et ont été déduits du lieu de départ à l'expédition. (Les achats chez un fournisseur, eux, sont des
 // arrivages : ils peuvent créer des produits.) On montre ce qui est en route vers ce lieu, puis l'historique.
-export function ReceptionsTransferts({ lieu }: { lieu: Lieu }) {
+export function ReceptionsTransferts({ lieu, versArrivages }: { lieu: Lieu; versArrivages?: () => void }) {
   const lieux = useTousLesLieux();
   const [periode, setPeriode] = useState<Periode>(() => periodeMois());
   const [enRoute, setEnRoute] = useState<Transfert[] | null>(null);
@@ -816,7 +819,12 @@ export function ReceptionsTransferts({ lieu }: { lieu: Lieu }) {
 
   return (
     <section className="pile-serree">
-      <p className="discret petit">Produits arrivés par transfert depuis une autre boutique ou un magasin. Les achats chez un fournisseur se saisissent dans « Arrivages ».</p>
+      <div className="alerte alerte-info">
+        <p style={{ margin: 0 }}><strong>Réception = enregistrer un transfert reçu</strong> d’une autre boutique ou d’un magasin. Les produits existent déjà au catalogue :
+          ils ont été retirés du lieu de départ à l’envoi et s’ajoutent ici quand vous validez la réception.</p>
+        <p style={{ margin: '6px 0 0' }}>Un produit n’existe pas au catalogue, ou vient d’un fournisseur ? Ce n’est pas une réception : faites un <strong>arrivage</strong>.
+          {versArrivages && <> <button type="button" className="bouton-texte" onClick={versArrivages}>Aller aux arrivages</button></>}</p>
+      </div>
       {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}
       <h3 className="titre-section">À réceptionner{enRoute?.length ? ` (${enRoute.length})` : ''}</h3>
       {!enRoute ? <p className="discret" aria-busy="true">Chargement…</p> : !enRoute.length
