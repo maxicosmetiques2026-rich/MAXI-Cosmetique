@@ -5389,19 +5389,19 @@ button.lien { background: none; border: 0; padding: 0; color: inherit; font: inh
 .encart-reception {
   display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
   padding: 12px 14px; border-radius: var(--rayon-petit);
-  background: color-mix(in srgb, #2563eb 8%, var(--panel));
-  border: 1px solid color-mix(in srgb, #2563eb 18%, transparent);
+  background: color-mix(in srgb, var(--or-clair) 12%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--or) 22%, transparent);
 }
 .encart-reception-icone {
   width: 40px; height: 40px; flex: none; border-radius: 12px; display: grid; place-items: center;
-  color: #1d4ed8; background: color-mix(in srgb, #2563eb 14%, var(--panel));
+  color: var(--or-profond); background: var(--or-metal); box-shadow: 0 2px 8px rgb(167 123 22 / 0.25);
 }
 .encart-reception-texte { display: grid; gap: 2px; flex: 1 1 220px; min-width: 0; }
-.encart-reception-texte strong { color: #1e3a8a; }
+.encart-reception-texte strong { color: var(--ink); }
 .encart-reception-texte span, .encart-reception-renvoi > span { font-size: 0.875rem; color: var(--ink-2); }
 .encart-reception-renvoi {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-  padding-left: 14px; border-left: 1px solid color-mix(in srgb, #2563eb 18%, transparent);
+  padding-left: 14px; border-left: 1px solid color-mix(in srgb, var(--or) 22%, transparent);
 }
 @media (max-width: 640px) {
   .encart-reception-renvoi { padding-left: 0; border-left: 0; width: 100%; justify-content: space-between; }
