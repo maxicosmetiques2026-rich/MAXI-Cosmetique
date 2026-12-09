@@ -819,11 +819,18 @@ export function ReceptionsTransferts({ lieu, versArrivages }: { lieu: Lieu; vers
 
   return (
     <section className="pile-serree">
-      <div className="alerte alerte-info">
-        <p style={{ margin: 0 }}><strong>Réception = enregistrer un transfert reçu</strong> d’une autre boutique ou d’un magasin. Les produits existent déjà au catalogue :
-          ils ont été retirés du lieu de départ à l’envoi et s’ajoutent ici quand vous validez la réception.</p>
-        <p style={{ margin: '6px 0 0' }}>Un produit n’existe pas au catalogue, ou vient d’un fournisseur ? Ce n’est pas une réception : faites un <strong>arrivage</strong>.
-          {versArrivages && <> <button type="button" className="bouton-texte" onClick={versArrivages}>Aller aux arrivages</button></>}</p>
+      <div className="encart-reception">
+        <span className="encart-reception-icone" aria-hidden="true"><Icone nom="transferts" taille={20} /></span>
+        <div className="encart-reception-texte">
+          <strong>Réception d’un transfert</strong>
+          <span>Produits envoyés par une autre boutique ou un magasin.</span>
+        </div>
+        <div className="encart-reception-renvoi">
+          <span>Nouveau produit ou fournisseur ?</span>
+          {versArrivages
+            ? <button type="button" className="bouton bouton-petit" onClick={versArrivages}><Icone nom="ajouter" taille={16} /> Faire un arrivage</button>
+            : <strong>Faites un arrivage</strong>}
+        </div>
       </div>
       {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}
       <h3 className="titre-section">À réceptionner{enRoute?.length ? ` (${enRoute.length})` : ''}</h3>
