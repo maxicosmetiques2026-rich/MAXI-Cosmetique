@@ -16,6 +16,7 @@ import { HistoriqueProduit, libelleMouvement, Pertes } from './Pertes';
 import { FenetreEtiquettes, type OrigineEtiquettes } from './Etiquettes';
 import { ChoixCategorie, DetailPack, FormPack } from './Packs';
 import { CHAMPS_CATEGORIE, categoriesDeLEnseigne } from '../categories';
+import { ReceptionsTransferts } from './Transferts';
 export { CHAMPS_CATEGORIE, categoriesDeLEnseigne };
 import { Alertes, envoyerPhoto, FormReception, Fournisseurs, Inventaires, LotsProduit, PhotoProduit, Receptions, useArrivages, useFournisseurs, type Arrivage } from './StockPlus';
 
@@ -55,7 +56,7 @@ export function Stock({ lieu }: { lieu: Lieu }) {
   const [categorie, setCategorie] = useState<string>('');
   const [dispo, setDispo] = useState<'tous' | 'stock' | 'rupture' | 'faible' | 'marge' | 'indisponibles'>('stock');   // Par défaut : seulement ce qui est en stock ici.
   const [marque, setMarque] = useState('');
-  const [onglet, setOnglet] = useState<'produits' | 'mouvements' | 'receptions' | 'inventaires' | 'alertes' | 'fournisseurs' | 'pertes'>('produits');
+  const [onglet, setOnglet] = useState<'produits' | 'mouvements' | 'arrivages' | 'receptions' | 'inventaires' | 'alertes' | 'fournisseurs' | 'pertes'>('produits');
   const [reception, setReception] = useState(false);
   const [reprise, setReprise] = useState<Arrivage | null>(null);
   const [operation, setOperation] = useState<Operation | null>(null);
@@ -283,7 +284,8 @@ export function Stock({ lieu }: { lieu: Lieu }) {
       <div className="onglets" role="tablist">
         <button role="tab" aria-selected={onglet === 'produits'} className="segment" onClick={() => setOnglet('produits')}>Produits</button>
         <button role="tab" aria-selected={onglet === 'mouvements'} className="segment" onClick={() => setOnglet('mouvements')}>Mouvements</button>
-        {(peutGererStock || voitFournisseurs) && <button role="tab" aria-selected={onglet === 'receptions'} className="segment" onClick={() => setOnglet('receptions')}>Réceptions</button>}
+        {(peutGererStock || voitFournisseurs) && <button role="tab" aria-selected={onglet === 'arrivages'} className="segment" onClick={() => setOnglet('arrivages')}>Arrivages</button>}
+        {peutGererStock && <button role="tab" aria-selected={onglet === 'receptions'} className="segment" onClick={() => setOnglet('receptions')}>Réceptions</button>}
         <button role="tab" aria-selected={onglet === 'inventaires'} className="segment" onClick={() => setOnglet('inventaires')}>Inventaires</button>
         <button role="tab" aria-selected={onglet === 'alertes'} className="segment" onClick={() => setOnglet('alertes')}>Alertes</button>
         <button role="tab" aria-selected={onglet === 'pertes'} className="segment" onClick={() => setOnglet('pertes')}>Pertes</button>
@@ -379,7 +381,8 @@ export function Stock({ lieu }: { lieu: Lieu }) {
           </>}
         </>
       ) : onglet === 'mouvements' ? <Mouvements lieu={lieu.id} produits={produits} />
-        : onglet === 'receptions' ? <Receptions lieu={lieu} produits={produits} peutCorriger={gerante} nouvelle={peutGererStock ? () => setReception(true) : undefined}
+        : onglet === 'receptions' ? <ReceptionsTransferts lieu={lieu} />
+        : onglet === 'arrivages' ? <Receptions lieu={lieu} produits={produits} peutCorriger={gerante} nouvelle={peutGererStock ? () => setReception(true) : undefined}
             etiquettes={peutGererStock || gerante ? (l, r) => setEtiquettes({ initial: l, origine: 'reception', reception: r }) : undefined} />
         : onglet === 'inventaires' ? <Inventaires lieu={lieu} produits={produits} categories={categories} peutLancer={peutGererStock} peutValider={gerante} />
         : onglet === 'alertes' ? <Alertes lieu={lieu} categories={categories} peutRetirer={peutGererStock} />

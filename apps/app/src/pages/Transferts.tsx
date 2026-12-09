@@ -769,3 +769,65 @@ export function RoutesTransfert() {
     </section>
   );
 }
+
+// ---- Réceptions d'un lieu (onglet du Stock) ---------------------------------------------------
+// Une réception = des produits arrivés par TRANSFERT depuis une autre boutique ou un magasin : ils existent déjà au
+// catalogue et ont été déduits du lieu de départ à l'expédition. (Les achats chez un fournisseur, eux, sont des
+// arrivages : ils peuvent créer des produits.) On montre ce qui est en route vers ce lieu, puis l'historique.
+export function ReceptionsTransferts({ lieu }: { lieu: Lieu }) {
+  const lieux = useTousLesLieux();
+  const [periode, setPeriode] = useState<Periode>(() => periodeMois());
+  const [enRoute, setEnRoute] = useState<Transfert[] | null>(null);
+  const [recus, setRecus] = useState<Transfert[] | null>(null);
+  const [erreur, setErreur] = useState('');
+  const [ouvert, setOuvert] = useState<string | null>(null);
+  const nom = (id: string) => lieux?.find((l) => l.id === id)?.nom ?? 'Lieu';
+  const champs = '*, lignes:lignes_transfert(produit_id, quantite_demandee, quantite_expediee, quantite_recue, produit:produits(nom, variante))';
+
+  const charger = useCallback(async () => {
+    const [a, b] = await Promise.all([
+      // En route : sans limite de période, un envoi ancien pas encore reçu doit rester visible.
+      supabase.from('transferts').select(champs).eq('destination_id', lieu.id).in('statut', ['expedie', 'partiel'])
+        .order('expedie_le', { ascending: false }).limit(200),
+      supabase.from('transferts').select(champs).eq('destination_id', lieu.id).in('statut', ['recu', 'ecart'])
+        .gte('recu_le', periode.debut.toISOString()).lt('recu_le', periode.fin.toISOString())
+        .order('recu_le', { ascending: false }).limit(300),
+    ]);
+    const e = a.error ?? b.error;
+    setErreur(e ? messageErreur(e) : '');
+    setEnRoute((a.data as unknown as Transfert[]) ?? []);
+    setRecus((b.data as unknown as Transfert[]) ?? []);
+  }, [lieu.id, periode]);
+  useEffect(() => { void charger(); }, [charger]);
+
+  const unites = (t: Transfert, champ: 'quantite_expediee' | 'quantite_recue') =>
+    ((t.lignes ?? []) as unknown as Record<string, number | null>[]).reduce((s, l) => s + (l[champ] ?? 0), 0);
+  const ligne = (t: Transfert, aRecevoir: boolean) => (
+    <li key={t.id} className="ligne ligne-bouton" role="button" tabIndex={0} onClick={() => setOuvert(t.id)} onKeyDown={(e) => { if (e.key === 'Enter') setOuvert(t.id); }}>
+      <div className="ligne-principal">
+        <span className="ligne-titre">N° {t.numero} · depuis {nom(t.source_id)}</span>
+        <span className="discret petit">{[aRecevoir ? `envoyé le ${quand(t.expedie_le)}` : `reçu le ${quand(t.recu_le)}`, `${(t.lignes ?? []).length} produit${(t.lignes ?? []).length > 1 ? 's' : ''}`,
+          aRecevoir ? `${unites(t, 'quantite_expediee')} unités envoyées` : `${unites(t, 'quantite_recue')} unités reçues`,
+          t.transporteur && `transport : ${t.transporteur}`].filter(Boolean).join(' · ')}</span>
+      </div>
+      {aRecevoir ? <span className="bouton bouton-principal bouton-petit">Réceptionner</span> : <span className={'statut ' + STATUT[t.statut].classe}>{STATUT[t.statut].libelle}</span>}
+    </li>
+  );
+
+  return (
+    <section className="pile-serree">
+      <p className="discret petit">Produits arrivés par transfert depuis une autre boutique ou un magasin. Les achats chez un fournisseur se saisissent dans « Arrivages ».</p>
+      {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}
+      <h3 className="titre-section">À réceptionner{enRoute?.length ? ` (${enRoute.length})` : ''}</h3>
+      {!enRoute ? <p className="discret" aria-busy="true">Chargement…</p> : !enRoute.length
+        ? <div className="vide"><p>Aucun transfert en route vers {lieu.nom}.</p></div>
+        : <ul className="liste">{enRoute.map((t) => ligne(t, true))}</ul>}
+      <h3 className="titre-section">Déjà reçus</h3>
+      <FiltrePeriode valeur={periode} onChange={setPeriode} />
+      {!recus ? <p className="discret" aria-busy="true">Chargement…</p> : !recus.length
+        ? <div className="vide"><p>Aucune réception sur cette période.</p></div>
+        : <ul className="liste">{recus.map((t) => ligne(t, false))}</ul>}
+      {ouvert && <DetailTransfert id={ouvert} fermer={() => setOuvert(null)} apres={charger} />}
+    </section>
+  );
+}

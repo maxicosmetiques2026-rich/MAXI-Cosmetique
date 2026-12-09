@@ -237,7 +237,7 @@ function FicheFournisseur({ f, peutGerer, peutArchiver, fermer, modifier, apres 
         </dl>
         {f.note && <p className="discret">{f.note}</p>}
         <h4>Historique des réceptions</h4>
-        {!recs ? <p className="discret" aria-busy="true">Chargement…</p> : !recs.length ? <p className="discret">Aucune réception de ce fournisseur.</p> : (
+        {!recs ? <p className="discret" aria-busy="true">Chargement…</p> : !recs.length ? <p className="discret">Aucun arrivage de ce fournisseur.</p> : (
           <ul className="liste-simple">
             {recs.map((r) => <li key={r.id}><span>{jour(r.recue_le)} · {r.boutique?.nom}{r.numero_document ? ` · ${r.numero_document}` : ''}</span><strong>{r.nb_unites} u. · {fcfa(r.montant_total)} F</strong></li>)}
           </ul>
@@ -541,6 +541,10 @@ export function FormReception({ lieu, produits: produitsLieu, fermer, apres, arr
       <div className="formulaire operation">
         {categorieArrivage && <p className="puce puce-categorie-arrivage">Nouveaux produits rangés dans : <strong>{cheminCat(categorieArrivage)}</strong></p>}
         <ChampScan produits={produits} surProduit={ajouter} surInconnu={(c) => setInconnu(c)} boutonAjouter placeholder="Scannez, ou tapez le nom puis « Ajouter »" />
+        {/* Produit absent du catalogue : on le crée ici, il rejoint le catalogue et s'ajoute à l'arrivage. */}
+        <button type="button" className="bouton bouton-petit" style={{ justifySelf: 'start' }} onClick={() => setInconnu('')}>
+          <Icone nom="ajouter" taille={16} /> Nouveau produit (absent du catalogue)
+        </button>
         {retirees.length > 0 && (
           <div className="alerte alerte-erreur alerte-lignes-retirees" role="alert">
             <span>{messageRetirees()}</span>
@@ -607,23 +611,23 @@ export function Receptions({ lieu, produits, peutCorriger, nouvelle, etiquettes 
   function recap() {
     if (!liste) return;
     const col = (g: string, d: string) => g.slice(0, 40 - d.length - 1) + ' '.repeat(Math.max(1, 40 - Math.min(g.length, 40 - d.length - 1) - d.length)) + d;
-    const lignes: LignePdf[] = [{ t: 'RÉCAPITULATIF DES RÉCEPTIONS', gras: true, centre: true }, { t: lieu.nom, centre: true }, { t: periode.libelle, centre: true }, { t: '-'.repeat(40) },
+    const lignes: LignePdf[] = [{ t: 'RÉCAPITULATIF DES ARRIVAGES', gras: true, centre: true }, { t: lieu.nom, centre: true }, { t: periode.libelle, centre: true }, { t: '-'.repeat(40) },
       ...liste.flatMap((r) => [{ t: col(`${jour(r.recue_le)} ${r.fournisseur?.nom ?? r.provenance ?? ''}`, fcfa(r.montant_total) + ' F') }, { t: `  ${r.numero_document ?? 'sans n°'} · ${r.nb_unites} unités${r.corrigee_le ? ' · corrigée' : ''}` }]),
-      { t: '-'.repeat(40) }, { t: col(`${liste.length} réceptions, ${unites} unités`, fcfa(montant) + ' F'), gras: true }];
-    telecharger(pdfTexte(lignes, 40), `receptions-${lieu.code}-${periode.debut.toLocaleDateString('en-CA')}.pdf`);
+      { t: '-'.repeat(40) }, { t: col(`${liste.length} arrivages, ${unites} unités`, fcfa(montant) + ' F'), gras: true }];
+    telecharger(pdfTexte(lignes, 40), `arrivages-${lieu.code}-${periode.debut.toLocaleDateString('en-CA')}.pdf`);
   }
   return (
     <section className="pile-serree">
       <div className="stock-filtres">
         <FiltrePeriode valeur={periode} onChange={setPeriode} />
-        {nouvelle && <button className="bouton bouton-principal" onClick={nouvelle}><Icone nom="ajouter" taille={18} /> Nouvelle réception</button>}
+        {nouvelle && <button className="bouton bouton-principal" onClick={nouvelle}><Icone nom="ajouter" taille={18} /> Nouvel arrivage</button>}
       </div>
       <section className="kpis" aria-label="Récapitulatif">
-        <div className="kpi"><span className="kpi-titre">Réceptions</span><span className="kpi-valeur">{liste?.length ?? '…'}</span></div>
+        <div className="kpi"><span className="kpi-titre">Arrivages</span><span className="kpi-valeur">{liste?.length ?? '…'}</span></div>
         <div className="kpi"><span className="kpi-titre">Unités reçues</span><span className="kpi-valeur">{fcfa(unites)}</span></div>
         <div className="kpi"><span className="kpi-titre">Montant des achats</span><span className="kpi-valeur">{fcfa(montant)} F</span></div>
       </section>
-      {!liste ? <p className="discret" aria-busy="true">Chargement…</p> : !liste.length ? <div className="vide"><p>Aucune réception sur cette période.</p></div> : (
+      {!liste ? <p className="discret" aria-busy="true">Chargement…</p> : !liste.length ? <div className="vide"><p>Aucun arrivage sur cette période.</p></div> : (
         <>
           <button className="bouton bouton-petit" style={{ justifySelf: 'start' }} onClick={recap}><Icone nom="facture" taille={16} /> Récapitulatif PDF</button>
           <ul className="liste">
