@@ -13,6 +13,7 @@ import { FicheEnseigne, FicheLieu } from './Parametres';
 import type { Boutique, Enseigne } from '../supabase';
 import { messageErreur } from '../supabase';
 import { FiltrePeriode, joursDe, periodeJour, type Periode } from '../Periode';
+import { VueGlobale } from './TableauGlobal';
 
 // Tableau de bord : uniquement des données réelles, lues sous les règles d'accès
 // de chacun (un vendeur voit ses ventes, la direction tout le groupe).
@@ -430,6 +431,8 @@ export function Accueil({ vue, boutique, enseigne }: { vue: 'accueil' | 'tableau
             </Tuile>
           );
         })()}
+        {/* Directrice : chiffre d'affaires par enseigne et résumé de tous les modules. */}
+        {!boutique && direction && d && <VueGlobale periode={periode} lieux={d.listeBoutiques} />}
       </section>}
       {journee && d && (
         <Fenetre titre={periode.mode === 'jour' ? 'Vue d’ensemble de la journée' : 'Vue d’ensemble de la période'} sousTitre={`${portee} · ${periode.libelle}`} icone="historique" fermer={() => setJournee(false)} large>
