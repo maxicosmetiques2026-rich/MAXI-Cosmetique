@@ -5437,3 +5437,11 @@ button.lien { background: none; border: 0; padding: 0; color: inherit; font: inh
 /* Les règles de placement des tuiles du tableau (1re tuile en double largeur…) ne s'appliquent pas aux modules. */
 .tableau .grille-modules > .tuile { grid-column: auto !important; grid-row: auto !important; min-height: 0 !important; }
 .tableau .grille-modules { grid-auto-rows: 1fr; }
+/* Tableau de bord global : logos de toutes les enseignes et part de chacune dans les ventes. */
+.accueil-logos-groupe { display: flex; align-items: center; gap: 14px; }
+.tuile-accueil.case-ventes .accueil-logos-groupe .accueil-logo { max-width: 96px; max-height: 56px; }
+.tuile-accueil.case-ventes .accueil-logos-groupe .accueil-logo-carre { max-height: 56px; }
+.accueil-parts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.accueil-part { font-size: 0.8125rem; padding: 3px 10px; border-radius: 999px; background: rgb(255 255 255 / 0.18); color: #fff; }
+.accueil-part strong { margin-left: 4px; }
+@media (max-width: 699px) { .accueil-logos-groupe { gap: 8px; } .tuile-accueil.case-ventes .accueil-logos-groupe .accueil-logo { max-width: 64px; max-height: 40px; } }

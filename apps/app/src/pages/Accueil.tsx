@@ -306,16 +306,34 @@ export function Accueil({ vue, boutique, enseigne }: { vue: 'accueil' | 'tableau
       {vue === 'tableau' && <section className="tableau" aria-label="Tableau de bord">
         <div className="tuile tuile-accueil case-ventes" style={ordre()}>
           {/* La tuile reste noire dans les deux thèmes : le logo à plat y garde tout son éclat. */}
-          {logoIci === 'bazar'
+          {!boutique ? (
+            // Tout le groupe : les logos de toutes les enseignes, pas seulement MAXI.
+            <span className="accueil-logos-groupe" aria-hidden="true">
+              <img className="accueil-logo" src="/marque/maxi-plat.png" alt="" width={180} height={65} />
+              <img className="accueil-logo accueil-logo-carre" src="/marque/bazar-plat.png" alt="" width={72} height={77} />
+            </span>
+          ) : logoIci === 'bazar'
             ? <img className="accueil-logo accueil-logo-carre" src="/marque/bazar-plat.png" alt="" aria-hidden="true" width={72} height={77} />
             : <img className="accueil-logo" src="/marque/maxi-plat.png" alt="" aria-hidden="true" width={180} height={65} />}
           <div className="pile-serree">
-            <span className="accueil-libelle">Ventes · {periode.libelle}</span>
+            <span className="accueil-libelle">{boutique ? 'Ventes' : 'Ventes de toutes les boutiques'} · {periode.libelle}</span>
             <div className="ventes-jour">
               <span className="tuile-chiffre">{d ? <Compteur valeur={d.ventesJour} /> : '·'}<small style={{ color: '#cfc2a3' }}>FCFA</small></span>
               {d && <span className="puce puce-forte">{d.nbVentesJour} vente{d.nbVentesJour > 1 ? 's' : ''}</span>}
             </div>
-            <span className="petit" style={{ color: '#cfc2a3' }}>{portee}{boutique && ici ? ` · ${ici.actif ? 'Ouverte' : 'Fermée'}${ici.horaires ? ` · ${ici.horaires}` : ''}` : ''}</span>
+            {!boutique && d && (() => {
+              // Part de chaque enseigne dans le total : on voit d'un coup d'œil que tout le groupe est compté.
+              const parts = d.enseignes.map((e) => ({ nom: e.nom, ca: d.listeBoutiques.filter((b) => b.enseigne_id === e.id).reduce((x, b) => x + b.ventesJour, 0) }));
+              const magasins = d.listeBoutiques.filter((b) => b.magasin_general);
+              const caMag = magasins.reduce((x, b) => x + b.ventesJour, 0);
+              return (
+                <span className="accueil-parts">
+                  {parts.map((p) => <span key={p.nom} className="accueil-part">{p.nom} <strong>{fcfa(p.ca)} F</strong></span>)}
+                  {magasins.length > 0 && <span className="accueil-part">Magasins <strong>{fcfa(caMag)} F</strong></span>}
+                </span>
+              );
+            })()}
+            <span className="petit" style={{ color: '#cfc2a3' }}>{!boutique && d ? `Tout le groupe · ${d.listeBoutiques.filter((b) => !b.magasin_general).length} boutiques${(() => { const m = d.listeBoutiques.filter((b) => b.magasin_general).length; return m ? `, ${m} magasin${m > 1 ? 's' : ''}` : ''; })()}` : portee}{boutique && ici ? ` · ${ici.actif ? 'Ouverte' : 'Fermée'}${ici.horaires ? ` · ${ici.horaires}` : ''}` : ''}</span>
           </div>
         </div>
 
@@ -341,8 +359,8 @@ export function Accueil({ vue, boutique, enseigne }: { vue: 'accueil' | 'tableau
           <TuilePacks boutique={boutique} style={ordre()} />
         ) : (
           <Tuile titre="Boutiques ouvertes" icone="boutiques" style={ordre()} onClick={() => naviguer('/')}>
-            <span className="tuile-chiffre">{d ? <Compteur valeur={d.boutiques} /> : '·'}</span>
-            <span className="tuile-pied">{d?.boutiques ? 'Dans votre périmètre' : 'Créez la première boutique'}</span>
+            <span className="tuile-chiffre">{d ? <Compteur valeur={d.boutiques} /> : '·'}{d && <small> / {d.listeBoutiques.filter((b) => !b.magasin_general).length}</small>}</span>
+            <span className="tuile-pied">{d?.listeBoutiques.length ? 'Ouvertes maintenant, sur toutes les boutiques du groupe' : 'Créez la première boutique'}</span>
           </Tuile>
         )}
 
