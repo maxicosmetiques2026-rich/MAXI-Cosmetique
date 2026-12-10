@@ -5434,3 +5434,6 @@ button.lien { background: none; border: 0; padding: 0; color: inherit; font: inh
   .ca-enseignes .classement-barre { display: none; }
 }
 @media (max-width: 480px) { .grille-modules { grid-template-columns: 1fr; } }
+/* Les règles de placement des tuiles du tableau (1re tuile en double largeur…) ne s'appliquent pas aux modules. */
+.tableau .grille-modules > .tuile { grid-column: auto !important; grid-row: auto !important; min-height: 0 !important; }
+.tableau .grille-modules { grid-auto-rows: 1fr; }
