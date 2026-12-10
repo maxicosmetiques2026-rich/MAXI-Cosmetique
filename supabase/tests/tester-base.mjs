@@ -2202,5 +2202,31 @@ console.log('\nParamètres généraux : ticket, modes de paiement, retours, clô
   await refuse('ensuite les registres redeviennent inaltérables', U.admin, 'delete from public.mouvements_stock where boutique_id = $1', [bB]);
 }
 
+// ---- Fusion de doublons ---------------------------------------------------
+{
+  console.log('\nFusion de doublons');
+  const n = async (sql, p) => Number((await db.query(sql, p)).rows[0].n);
+  const p1 = (await un(U.admin, `select enregistrer_produit(null, $1, 'Lait corporel karité', 'Dove', null, null, 2000) as id`, [cat])).id;
+  const p2 = (await un(U.admin, `select enregistrer_produit(null, $1, 'lait corporel  KARITE', null, null, null, 2000) as id`, [cat])).id;
+  await un(U.gerantB, `select receptionner($1, $2::jsonb, 'Livraison')`, [bB, JSON.stringify([{ produit_id: p1, quantite: 5 }, { produit_id: p2, quantite: 3 }])]);
+  const vf = uuid();
+  await en(U.gerantB, `select enregistrer_vente($1, $2, $3::jsonb, 0, 4000, 0, null, now())`, [vf, bB, JSON.stringify([{ produit_id: p1, quantite: 1 }, { produit_id: p2, quantite: 1 }])]);
+  await refuse('une gérante ne fusionne pas', U.gerantB, 'select fusionner_produits($1, $2)', [p1, p2]);
+  await refuse('pas de fusion d’un produit avec lui-même', U.admin, 'select fusionner_produits($1, $1)', [p1]);
+  const mvt2 = await n('select count(*) n from mouvements_stock where produit_id = $1', [p2]);
+  const r = (await un(U.admin, 'select fusionner_produits($1, $2) as r', [p1, p2])).r;
+  verifier('fusion faite', r.stocks === 1 && r.ventes === 1, JSON.stringify(r));
+  verifier('stock additionné (4 + 2 = 6)', (await n('select quantite n from stocks where boutique_id = $1 and produit_id = $2', [bB, p1])) === 6);
+  verifier('plus aucun stock sur le doublon', (await n('select count(*) n from stocks where produit_id = $1', [p2])) === 0);
+  verifier('les deux lignes du même ticket sont additionnées', (await n('select quantite n from lignes_vente where vente_id = $1 and produit_id = $2', [vf, p1])) === 2
+    && (await n('select count(*) n from lignes_vente where vente_id = $1', [vf])) === 1);
+  verifier('mouvements du doublon reportés', (await n('select count(*) n from mouvements_stock where produit_id = $1', [p2])) === 0
+    && (await n('select count(*) n from mouvements_stock where produit_id = $1', [p1])) >= mvt2);
+  const d = (await db.query('select actif, nom from produits where id = $1', [p2])).rows[0];
+  verifier('doublon archivé', d.actif === false && d.nom.endsWith('(fusionné)'));
+  verifier('fusion inscrite au journal', (await n(`select count(*) n from journal where action = 'FUSION' and cible_id = $1`, [p1])) === 1);
+  await refuse('ensuite les mouvements redeviennent inaltérables', U.admin, 'update mouvements_stock set quantite = quantite where produit_id = $1', [p1]);
+}
+
 console.log(`\n${ok} réussis, ${ko} échoués`);
 process.exit(ko ? 1 : 0);

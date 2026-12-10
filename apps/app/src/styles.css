@@ -5445,3 +5445,26 @@ button.lien { background: none; border: 0; padding: 0; color: inherit; font: inh
 .accueil-part { font-size: 0.8125rem; padding: 3px 10px; border-radius: 999px; background: rgb(255 255 255 / 0.18); color: #fff; }
 .accueil-part strong { margin-left: 4px; }
 @media (max-width: 699px) { .accueil-logos-groupe { gap: 8px; } .tuile-accueil.case-ventes .accueil-logos-groupe .accueil-logo { max-width: 64px; max-height: 40px; } }
+
+/* ---- Paramètres › Doublons ---- */
+.doublons-manuel { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 12px; align-items: start; }
+.doublons-manuel > svg { margin-top: 34px; color: var(--or); }
+.doublon-recherche { position: relative; }
+.doublon-resultats { margin-top: 6px; border: 1px solid var(--ligne); border-radius: var(--rayon-petit); background: var(--panel); max-height: 260px; overflow: auto; }
+.doublon-choisi { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--rayon-petit); background: var(--or-doux); }
+.doublon-choisi .bouton-texte { justify-self: start; }
+.liste-doublons { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.doublon-fiche { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 10px 12px;
+  border-radius: var(--rayon-petit); border: 1px solid var(--ligne); cursor: pointer; }
+.doublon-garde { border-color: var(--or); background: var(--or-doux); }
+.doublon-texte { display: grid; min-width: 0; }
+.doublon-stock { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.doublon-stock small { font-weight: 400; color: var(--ink-2); }
+@media (max-width: 640px) {
+  .doublons-manuel { grid-template-columns: 1fr; }
+  .doublons-manuel > svg { display: none; }
+  .doublon-fiche { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .doublon-fiche .puce { display: none; }
+}
+.liste-proches { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 6px; }
+.liste-proches li { display: flex; justify-content: space-between; align-items: center; gap: 10px; }

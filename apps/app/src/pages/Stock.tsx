@@ -16,6 +16,7 @@ import { HistoriqueProduit, libelleMouvement, Pertes } from './Pertes';
 import { FenetreEtiquettes, type OrigineEtiquettes } from './Etiquettes';
 import { ChoixCategorie, DetailPack, FormPack } from './Packs';
 import { CHAMPS_CATEGORIE, categoriesDeLEnseigne } from '../categories';
+import { prochesDe, type ProduitCompare } from '../doublons';
 import { ReceptionsTransferts } from './Transferts';
 export { CHAMPS_CATEGORIE, categoriesDeLEnseigne };
 import { Alertes, envoyerPhoto, FormReception, Fournisseurs, Inventaires, LotsProduit, PhotoProduit, Receptions, useArrivages, useFournisseurs, type Arrivage } from './StockPlus';
@@ -715,6 +716,14 @@ export function FormProduit({ produit, categories, chemin, fermer, apres, codeIn
     reference: produit?.reference ?? '', description: produit?.description ?? '', fournisseur: produit?.fournisseur_id ?? '',
   });
   const [photo, setPhoto] = useState<File | null>(null);
+  // Création : on charge les noms du catalogue pour prévenir d'un doublon (même article déjà saisi sous un nom proche).
+  const [catalogue, setCatalogue] = useState<ProduitCompare[]>([]);
+  useEffect(() => {
+    if (produit) return;
+    void supabase.from('produits').select('id, nom, variante').eq('actif', true).limit(10000)
+      .then(({ data }) => setCatalogue((data ?? []) as ProduitCompare[]));
+  }, [produit]);
+  const proches = useMemo(() => (produit ? [] : prochesDe(f.nom, f.variante, catalogue)), [produit, f.nom, f.variante, catalogue]);
   const [quantite, setQuantite] = useState(stockIci ? String(stockIci.quantite) : '');
   const [motifStock, setMotifStock] = useState('');
   const stockChange = !!stockIci && quantite.trim() !== '' && Number(quantite) !== stockIci.quantite;
@@ -767,6 +776,18 @@ export function FormProduit({ produit, categories, chemin, fermer, apres, codeIn
         <ChoixCategorie categories={categories} valeur={f.categorie} onChange={(v) => setF((x) => ({ ...x, categorie: v }))} chemin={chemin} videLibelle="Sans catégorie" />
       </label>
       <label className="champ"><span>Nom <span className="requis">*</span></span><input {...champ('nom')} maxLength={120} placeholder="ex. Crème hydratante" /></label>
+      {proches.length > 0 && (
+        <div className="alerte alerte-attention petit" role="status">
+          <strong>Déjà au catalogue sous un nom proche :</strong>
+          <ul className="liste-proches">
+            {proches.map((p) => (
+              <li key={p.id}><span>{[p.nom, p.variante].filter(Boolean).join(' ')}</span>
+                {surCree && <button type="button" className="bouton bouton-petit" onClick={() => { surCree(p.id); fermer(); }}>Utiliser celui-ci</button>}</li>
+            ))}
+          </ul>
+          <span>Vérifiez avant de créer : un doublon se fusionne ensuite dans Paramètres › Doublons.</span>
+        </div>
+      )}
       <div className="grille-champs">
         <label className="champ"><span>Marque <span className="discret">(facultatif)</span></span><input {...champ('marque')} maxLength={60} /></label>
         <label className="champ"><span>Variante <span className="discret">(teinte, contenance)</span></span><input {...champ('variante')} maxLength={60} placeholder="ex. 250 ml" /></label>

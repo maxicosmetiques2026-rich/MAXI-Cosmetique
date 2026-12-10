@@ -43,12 +43,14 @@ import { ReglesNotifications } from './ReglesNotifications';
 import { chargerReglages } from '../reglages';
 import { ChampHoraires } from '../ChampHoraires';
 import { confirmer } from '../Confirmation';
+import { FusionDoublons } from './Doublons';
 
 // Les paramètres, rangés par catégorie : un onglet par sujet.
 const ONGLETS_PARAMETRES = [
   { id: 'boutiques', libelle: 'Boutiques', icone: 'boutiques' },
   { id: 'promotions', libelle: 'Promotions', icone: 'tendance' },
   { id: 'categories', libelle: 'Catégories', icone: 'stock' },
+  { id: 'doublons', libelle: 'Doublons', icone: 'recherche' },
   { id: 'caisse', libelle: 'Caisse et ticket', icone: 'caisse' },
   { id: 'regles', libelle: 'Remises et règles', icone: 'reglages' },
   { id: 'notifications', libelle: 'Notifications', icone: 'cloche' },
@@ -203,6 +205,8 @@ export function Parametres() {
       </>}
 
       {onglet === 'categories' && <CategoriesParEnseigne enseignes={enseignes} />}
+
+      {onglet === 'doublons' && <FusionDoublons />}
 
       {onglet === 'caisse' && <TicketEtPaiements reglages={reglages} apres={(cle, v) => setReglages((l) => l.map((x) => (x.cle === cle ? { ...x, valeur: v } : x)))} />}
 
