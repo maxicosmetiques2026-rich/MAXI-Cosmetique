@@ -9,6 +9,7 @@ import { bip, codeScanne, ScanCamera, useDouchette } from '../Scanner';
 import { messageErreur, supabase } from '../supabase';
 import { useSession } from '../session';
 import { avecCopie, executerOuGarder } from '../fileVentes';
+import { chargerCouts } from '../couts';
 import { memeCode } from '../etiquettes';
 import { CHAMPS_CATEGORIE, CHAMPS_PRODUIT, categoriesDeLEnseigne, FormProduit, type Categorie, type Produit } from './Stock';
 import { ChoixCategorie } from './Packs';
@@ -313,12 +314,12 @@ export function FormReception({ lieu, produits: produitsLieu, fermer, apres, arr
   const clesRetirees = [...new Set(retirees.map((l) => l.pid))].sort().join(',');
   useEffect(() => {
     if (!clesRetirees) return;
-    void supabase.from('produits').select(CHAMPS_PRODUIT + ', actif').in('id', clesRetirees.split(','))
-      .then(({ data }) => {
+    void Promise.all([supabase.from('produits').select(CHAMPS_PRODUIT + ', actif').in('id', clesRetirees.split(',')), chargerCouts()])
+      .then(([{ data }, couts]) => {
         const l = (data ?? []) as unknown as (Produit & { actif: boolean })[];
         setNomsRetires(Object.fromEntries(l.map((x) => [x.id, x.variante ? `${x.nom} ${x.variante}` : x.nom])));
         // Produit remis au catalogue depuis le chargement de l'écran : il redevient utilisable sans recharger.
-        const revenus = l.filter((x) => x.actif).map((x) => ({ ...x, prix_achat: x.prix_achat ?? null }));
+        const revenus = l.filter((x) => x.actif).map((x) => ({ ...x, prix_achat: couts[x.id] ?? null }));
         if (revenus.length) setCrees((c) => [...c, ...revenus.filter((x) => !c.some((y) => y.id === x.id))]);
       });
   }, [clesRetirees]);
@@ -579,8 +580,12 @@ export function FormReception({ lieu, produits: produitsLieu, fermer, apres, arr
         <Fenetre titre="Nouveau produit" sousTitre={/^[0-9]{8,14}$/.test(inconnu) ? `Code ${inconnu} inconnu : créez le produit, il s’ajoute à l’arrivage.` : 'Produit introuvable : créez-le, il s’ajoute à l’arrivage.'} icone="stock" fermer={() => setInconnu(null)}>
           <FormProduit categories={categories} chemin={cheminCat} codeInitial={/^[0-9]{8,14}$/.test(inconnu) ? inconnu : ''} nomInitial={/^[0-9]{8,14}$/.test(inconnu) ? '' : inconnu} categorieInitiale={categorieArrivage || undefined} fermer={() => setInconnu(null)} apres={async () => { /* le stock du lieu se recharge à la fin */ }}
             surCree={async (pid) => {
-              const { data } = await supabase.from('produits').select('id, nom, marque, variante, code_barres, prix_vente, categorie_id, est_pack').eq('id', pid).single();
-              if (data) { const p = { ...(data as Produit), prix_achat: null }; setCrees((c) => [...c, p]); ajouter(p); }
+              // Le prix d'achat saisi dans la fiche se relit à part (fonction couts_produits) : la ligne de l'arrivage le reprend.
+              const [{ data }, couts] = await Promise.all([
+                supabase.from('produits').select('id, nom, marque, variante, code_barres, prix_vente, categorie_id, est_pack').eq('id', pid).single(),
+                chargerCouts(),
+              ]);
+              if (data) { const p = { ...(data as Produit), prix_achat: couts[pid] ?? null }; setCrees((c) => [...c, p]); ajouter(p); }
             }} />
         </Fenetre>
       )}
