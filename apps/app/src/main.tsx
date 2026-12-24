@@ -5,6 +5,7 @@ import { App } from './App';
 import { EcranChargement } from './Marque';
 import { HoteConfirmation } from './Confirmation';
 import { FondBeaute } from './FondBeaute';
+import { NeigeNoel } from './Noel';
 import { FournisseurSession } from './session';
 import './styles.css';
 
@@ -33,6 +34,7 @@ addEventListener('vite:preloadError', (e) => {
 createRoot(document.getElementById('racine')!).render(
   <StrictMode>
     <FondBeaute />
+    <NeigeNoel />
     <FournisseurSession>
       <Suspense fallback={<EcranChargement />}><App /></Suspense>
       <HoteConfirmation />

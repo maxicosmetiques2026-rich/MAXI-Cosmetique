@@ -8,6 +8,7 @@ import { supabase } from '../supabase';
 import { useSession } from '../session';
 import { useNonLus } from '../nonLus';
 import { BandeauBienvenue } from '../Bienvenue';
+import { DecorCarte } from '../Noel';
 
 // Accueil : uniquement les modules du groupe. Boutiques mène aux enseignes puis à leurs
 // boutiques ; E-Dépenses est le centre de contrôle de l'argent ; Ressources humaines suit le personnel.
@@ -61,6 +62,7 @@ export function Modules() {
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); naviguer(m.chemin); } }}>
           <span className="carte-module-icone"><Icone nom={m.icone} taille={26} />{compter(m.chemin) > 0 && <span className="pastille-nouveaux pastille-module" title="Nouvelles actions">{compter(m.chemin) > 99 ? '99+' : compter(m.chemin)}</span>}</span>
           <span className="carte-module-filigrane" aria-hidden="true"><Icone nom={m.icone} taille={120} /></span>
+          <DecorCarte rang={k} />
           <div className="pile-serree" style={{ gap: 4 }}>
             <h2 className="carte-module-nom">{m.nom}</h2>
             <span className="carte-module-texte">{m.description}</span>

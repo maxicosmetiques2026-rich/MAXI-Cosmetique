@@ -3,6 +3,8 @@
 // la vendeuse lui fait signe et lui souhaite la bienvenue ; une autre cliente
 // choisit un produit dans le rayon. Dessinée ici, sans image distante.
 
+import { DessinBonnet, estNoel, SapinScene, voeux } from './Noel';
+
 /** Une cliente stylisée, pieds à l'origine. */
 function Cliente({ robe, peau = '#5a3b22', cheveux = '#2a1a10', sac, marche }: { robe: string; peau?: string; cheveux?: string; sac?: string; marche?: boolean }) {
   return (
@@ -20,6 +22,7 @@ function Cliente({ robe, peau = '#5a3b22', cheveux = '#2a1a10', sac, marche }: {
 /** `ferme` : boutique fermée (toutes les caisses clôturées) : lumières éteintes,
  *  plus de clients ni de vendeuse, pancarte FERMÉ sur la porte ; rien ne bouge. */
 export function SceneAccueil({ ferme = false }: { ferme?: boolean }) {
+  const noel = estNoel();
   return (
     <svg viewBox="0 0 560 170" width="560" height="170" role="presentation" className={ferme ? 'acc-fermee' : undefined}>
       <defs>
@@ -73,9 +76,11 @@ export function SceneAccueil({ ferme = false }: { ferme?: boolean }) {
             <rect x={x0 + 68} y="128" width="14" height="12" rx="6" fill="#c98aa0" />
           </g>
         ))}
-        {/* Plante */}
+        {/* Plante ; à Noël, le sapin prend sa place */}
+        {noel ? <g transform="translate(328 151)"><SapinScene /></g> : <>
         <path d="M318 150h18l-3 -16h-12z" fill="#FF7A00" />
         <path d="M327 134c-8 -14 -14 -18 -20 -20M327 134c2 -16 6 -22 12 -26M327 134c-2 -12 -2 -20 2 -28" stroke="#6f9a5a" strokeWidth="3" fill="none" strokeLinecap="round" />
+        </>}
 
         {/* La cliente qui choisit un produit au rayon */}
         {!ferme && <g transform="translate(250 150)">
@@ -92,6 +97,7 @@ export function SceneAccueil({ ferme = false }: { ferme?: boolean }) {
           <circle cx="7.5" cy="-48" r="3.4" fill="#2a1a10" />
           <circle cx="-3" cy="-41" r=".9" fill="#fff" /><circle cx="3" cy="-41" r=".9" fill="#fff" />
           <path d="M-3.2 -36.5 q3.2 2.6 6.4 0" stroke="#fff" strokeWidth="1" fill="none" strokeLinecap="round" />
+          {noel && <g transform="translate(-0.5 -46) scale(0.72)"><DessinBonnet /></g>}
           <g className="acc-bras-salut"><path d="M-11 -22 L-22 -38" stroke="#FF7A00" strokeWidth="4" strokeLinecap="round" /><circle cx="-22.8" cy="-39.5" r="3" fill="#5a3b22" /></g>
         </g>}
 
@@ -123,7 +129,7 @@ export function SceneAccueil({ ferme = false }: { ferme?: boolean }) {
         {/* La vendeuse souhaite la bienvenue */}
         <g className="acc-bulle">
           <path d="M318 20h116a9 9 0 0 1 9 9v10a9 9 0 0 1-9 9h-12l-6 7-3-7h-95a9 9 0 0 1-9-9v-10a9 9 0 0 1 9-9z" fill="#fff" stroke="#FFB066" strokeWidth="1.3" />
-          <text x="376" y="37.5" textAnchor="middle" fontSize="10" fontWeight="700" fill="#FF7A00" fontFamily="inherit">Bienvenue chez MAXI !</text>
+          <text x="376" y="37.5" textAnchor="middle" fontSize="10" fontWeight="700" fill="#FF7A00" fontFamily="inherit">{noel ? `${voeux()} !` : 'Bienvenue chez MAXI !'}</text>
         </g>
         <g className="acc-coeurs" fill="#e86a8a">
           <path d="M392 70c-2 -3 -6 -1 -4 2l4 4 4 -4c2 -3 -2 -5 -4 -2z" />

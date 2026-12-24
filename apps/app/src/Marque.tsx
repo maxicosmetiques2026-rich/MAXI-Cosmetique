@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { BonnetLogo, DecorChargement } from './Noel';
 // Logos du groupe : uniquement les versions à plat (sans effet 3D), dans les deux thèmes.
 
 export type Enseigne = 'maxi' | 'bazar';
@@ -55,7 +56,11 @@ export const dateDuJour = (d = new Date()) =>
 export function EcranChargement() {
   return (
     <div className="ecran-attente" aria-busy="true" aria-label="Chargement de MAXI Cosmétique">
-      <img className="chargement-logo" src="/marque/maxi-plat.png" alt="" width={220} height={79} />
+      <DecorChargement />
+      <span className="chargement-cadre">
+        <img className="chargement-logo" src="/marque/maxi-plat.png" alt="" width={220} height={79} />
+        <BonnetLogo />
+      </span>
       <span className="chargement-mot" aria-hidden="true">Cosmétique</span>
     </div>
   );
@@ -69,6 +74,7 @@ export function LogoRond({ taille = 44, className = '' }: { taille?: number; cla
       <span className="logo-rond-disque">
         <picture><source srcSet="/marque/maxi-logo.webp" type="image/webp" /><img src="/marque/maxi-logo.png" alt="" width={taille} height={taille} decoding="async" /></picture>
       </span>
+      <BonnetLogo />
     </span>
   );
 }

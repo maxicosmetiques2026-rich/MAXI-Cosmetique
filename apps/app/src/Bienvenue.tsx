@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { salutation } from './Marque';
+import { estNoel, SapinScene, voeux } from './Noel';
 import { SceneAccueil } from './SceneAccueil';
 import { supabase } from './supabase';
 
@@ -23,7 +24,7 @@ export function BandeauBienvenue({ nom }: { nom: string }) {
       <div className="bienvenue-texte">
         <span className="bienvenue-main" aria-hidden="true"><MainQuiSalue /></span>
         <div className="pile-serree" style={{ gap: 4, minWidth: 0 }}>
-          <span className="bienvenue-sur-titre">Bienvenue chez MAXI Cosmétiques</span>
+          <span className="bienvenue-sur-titre">{estNoel(maintenant) ? voeux(maintenant) : 'Bienvenue'} chez MAXI Cosmétiques</span>
           <h1 className="bienvenue-titre">{s.mot}, <em>{prenom}</em></h1>
           <p className="bienvenue-message">{s.message}</p>
         </div>
@@ -120,6 +121,12 @@ export function SceneBoutique({ ouvert = true }: { ouvert?: boolean }) {
           <rect x="311.5" y="93.5" width="23" height="8.5" rx="2" fill={ouvert ? '#fff' : '#a3261b'} stroke={ouvert ? '#FF7A00' : '#7a1a12'} strokeWidth=".8" />
           <text x="323" y="99.6" textAnchor="middle" fontSize="4.6" fontWeight="800" letterSpacing=".3" fill={ouvert ? '#FF7A00' : '#fff'} fontFamily="inherit">{ouvert ? 'OUVERT' : 'FERMÉ'}</text>
         </g>
+
+        {/* Noël : un sapin sur le trottoir, de la neige sur l'enseigne et l'auvent */}
+        {estNoel() && <>
+          <g transform="translate(88 138)"><SapinScene /></g>
+          <path transform="translate(36 1) scale(0.85 0.6)" d="M150 9q6 -7 14 -4q10 -6 20 -1q12 -5 24 0q12 -5 26 0q14 -5 26 0q12 -5 24 0q12 -4 20 1q10 -2 14 5q-8 4 -16 1q-10 5 -22 1q-12 5 -26 1q-14 5 -28 0q-14 5 -28 0q-12 4 -24 0q-14 4 -24 -4z" fill="#fff" stroke="#e6eef4" strokeWidth=".6" />
+        </>}
 
         {ouvert && <>
         {/* Clients qui entrent */}

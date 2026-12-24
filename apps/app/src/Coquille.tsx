@@ -5,6 +5,7 @@ import { Cloche } from './Cloche';
 import { BoutonsZoom } from './Zoom';
 import { Icone } from './Icone';
 import { dateDuJour, LogoRond } from './Marque';
+import { BonnetLogo, DecorEntete, HouxNoel, NeigePosee, SapinAttente } from './Noel';
 import { useEnseignes, useLieux, type Lieu } from './lieux';
 import { autorise, cheminBoutique, cheminEnseigne, ENTREES, MODULES_GROUPE, POLES, moduleDe, naviguer, ONGLETS_DEPENSES, ONGLETS_RH, ONGLETS_SITE, rolesDansBoutique, voletsPour, type Entree } from './navigation';
 import { useSession } from './session';
@@ -237,6 +238,7 @@ export function Coquille({ chemin, titre, boutique = null, children }: { chemin:
       <div className="colonne">
         <header className="entete">
           <div className="entete-barre verre">
+            <DecorEntete />
             <button className="bouton-icone bouton-menu" aria-label="Ouvrir le menu" aria-expanded={menu} aria-controls="tiroir-menu"
               onClick={() => setMenu(true)}>
               <Icone nom="menu" taille={24} />
@@ -250,7 +252,7 @@ export function Coquille({ chemin, titre, boutique = null, children }: { chemin:
               <BoutonsZoom />
               <Cloche profilId={profil.id} />
               {boutonTheme}
-              <span className="avatar-moi" title={`${profil.nom_complet} · ${role}`} aria-hidden="true">{initiales}</span>
+              <span className="avatar-bonnet"><span className="avatar-moi" title={`${profil.nom_complet} · ${role}`} aria-hidden="true">{initiales}</span><BonnetLogo /></span>
             </div>
           </div>
         </header>
@@ -263,7 +265,7 @@ export function Coquille({ chemin, titre, boutique = null, children }: { chemin:
           )}
           {chemin !== '/' && <div className="titre-page">
             <p className="discret petit">{dateDuJour(maintenant)}</p>
-            <h1>{titre}</h1>
+            <h1>{titre}<HouxNoel /></h1>
             {boutique && (
               <p className="titre-boutique">
                 <Icone nom={boutique.magasin_general ? 'stock' : 'boutiques'} taille={16} />
@@ -271,9 +273,10 @@ export function Coquille({ chemin, titre, boutique = null, children }: { chemin:
               </p>
             )}
           </div>}
-          <Suspense fallback={<p className="discret chargement-ecran" aria-busy="true">Chargement…</p>}>{children}</Suspense>
+          <Suspense fallback={<p className="discret chargement-ecran" aria-busy="true"><SapinAttente />Chargement…</p>}>{children}</Suspense>
         </main>
         <nav className="nav-mobile" aria-label="Navigation rapide" style={teinteModule}>
+          <NeigePosee className="noel-tas-nav" />
           {navMobile.map((e) => (
             <button key={e.chemin} type="button" className="nav-mobile-lien" aria-current={actif(e.chemin) ? 'page' : undefined} onClick={() => aller(e.chemin)}>
               <span className="nav-mobile-icone"><Icone nom={e.icone} taille={20} />

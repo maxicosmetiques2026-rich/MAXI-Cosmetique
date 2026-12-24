@@ -4,6 +4,7 @@ import { Icone } from '../Icone';
 import { Logo, salutation } from '../Marque';
 import { useSession } from '../session';
 import { configurationManquante, stockageBloque } from '../supabase';
+import { GuirlandeNoel } from '../Noel';
 
 declare const __VERSION_APP__: string;
 
@@ -39,6 +40,7 @@ export function Connexion() {
     <main className="ecran-connexion">
       <div className="aurore" aria-hidden="true"><span /><span /><span /></div>
       <div className="connexion-carte verre">
+        <GuirlandeNoel className="noel-guirlande-carte" />
         <Logo halo className="connexion-logo" />
         <div className="connexion-titre">
           <h1>{mot}</h1>
