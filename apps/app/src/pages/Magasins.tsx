@@ -5,6 +5,7 @@ import { oublierLieux } from '../lieux';
 import { cheminBoutique, naviguer } from '../navigation';
 import { messageErreur, supabase, type Boutique } from '../supabase';
 import { useSession } from '../session';
+import { toutLire } from '../lectureEntiere';
 
 // Magasins : les dépôts du groupe. Chaque boutique a son propre stock ; les magasins
 // gardent le stock commun à toutes les boutiques. Seule la Directrice en crée.
@@ -31,7 +32,7 @@ export function Magasins() {
     const liste = (m.data as Boutique[]) ?? [];
     setMagasins(liste);
     if (liste.length) {
-      const s = await supabase.from('stocks').select('boutique_id, quantite').in('boutique_id', liste.map((x) => x.id));
+      const s = await toutLire((de, a) => supabase.from('stocks').select('boutique_id, quantite').in('boutique_id', liste.map((x) => x.id)).order('boutique_id').order('produit_id').range(de, a));
       const parMagasin: Record<string, { produits: number; unites: number }> = {};
       for (const l of (s.data ?? []) as { boutique_id: string; quantite: number }[]) {
         const c = (parMagasin[l.boutique_id] ??= { produits: 0, unites: 0 });

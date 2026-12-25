@@ -3,6 +3,7 @@ import type { Lieu } from '../lieux';
 import { useLieux } from '../lieux';
 import { FiltrePeriode, joursDe, periodeMois, type Periode } from '../Periode';
 import { supabase } from '../supabase';
+import { toutLire } from '../lectureEntiere';
 
 // Analyses : l'avancée d'une boutique (ou de tout le groupe) en graphiques.
 // Données réelles uniquement, filtrées par jour, mois ou plage.
@@ -32,8 +33,11 @@ export function Analyses({ lieu }: { lieu?: Lieu }) {
         .eq('statut', 'validee').gte('realisee_le', periode.debut.toISOString()).lt('realisee_le', periode.fin.toISOString()).limit(10000);
       let qAvant = supabase.from('ventes').select('total').eq('statut', 'validee')
         .gte('realisee_le', debutAvant.toISOString()).lt('realisee_le', periode.debut.toISOString()).limit(10000);
-      let qStock = supabase.from('stocks').select('quantite, produit:produits(prix_vente)').gt('quantite', 0).limit(20000);
-      if (lieu) { q = q.eq('boutique_id', lieu.id); qAvant = qAvant.eq('boutique_id', lieu.id); qStock = qStock.eq('boutique_id', lieu.id); }
+      const qStock = toutLire((de, a) => {
+        const s = supabase.from('stocks').select('quantite, produit:produits(prix_vente)').gt('quantite', 0);
+        return (lieu ? s.eq('boutique_id', lieu.id) : s).order('boutique_id').order('produit_id').range(de, a);
+      });
+      if (lieu) { q = q.eq('boutique_id', lieu.id); qAvant = qAvant.eq('boutique_id', lieu.id); }
       const [v, a, s] = await Promise.all([q, qAvant, qStock]);
       if (!vivant) return;
       const liste = (v.data as Vente[]) ?? [];

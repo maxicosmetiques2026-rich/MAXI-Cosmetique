@@ -3,6 +3,7 @@ import { confirmer } from '../Confirmation';
 import { cleProduit, groupesDoublons } from '../doublons';
 import { Icone } from '../Icone';
 import { messageErreur, supabase } from '../supabase';
+import { toutLire } from '../lectureEntiere';
 
 // Paramètres › Doublons : le même article enregistré sous deux noms. On choisit la fiche à garder ; la fusion
 // (côté base, fusionner_produits) y reporte stock, ventes, arrivages, transferts… puis archive le doublon.
@@ -25,8 +26,8 @@ export function FusionDoublons() {
 
   const charger = useCallback(async () => {
     const [p, s, c] = await Promise.all([
-      supabase.from('produits').select('id, nom, variante, marque, code_barres, prix_vente, categorie_id').eq('actif', true).order('nom').limit(10000),
-      supabase.from('stocks').select('produit_id, quantite').limit(50000),
+      toutLire((de, a) => supabase.from('produits').select('id, nom, variante, marque, code_barres, prix_vente, categorie_id').eq('actif', true).order('nom').order('id').range(de, a)),
+      toutLire((de, a) => supabase.from('stocks').select('produit_id, quantite').order('boutique_id').order('produit_id').range(de, a)),
       supabase.from('categories').select('id, nom'),
     ]);
     const e = p.error ?? s.error;

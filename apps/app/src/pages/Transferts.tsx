@@ -14,6 +14,7 @@ import type { Produit } from './Stock';
 import { ChampScan } from './StockPlus';
 import { confirmer } from '../Confirmation';
 import { SortiesMarche } from './Marche';
+import { toutLire } from '../lectureEntiere';
 
 // Transferts entre boutiques, magasins et entrepôts.
 // Brouillon → demande → validation → préparation → expédition (en transit) → réception
@@ -50,6 +51,9 @@ const MOTIFS = ['Réassort', 'Rupture', 'Équilibrage des stocks', 'Retour au ma
 const quand = (d: string | null) => (d ? new Date(d).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 const nomP = (p: { nom: string; variante: string | null } | null) => (p ? [p.nom, p.variante].filter(Boolean).join(' ') : 'Produit');
 const reste = (l: LigneT) => Math.max(0, (l.quantite_expediee ?? 0) - (l.quantite_recue ?? 0) - l.quantite_endommagee - l.quantite_regularisee);
+/** Marchandise partie mais pas encore comptée à l'arrivée : elle se réceptionne, même après un écart (réception validée à 0 par erreur). */
+const resteARecevoir = (t: { statut: Statut }, lignes: LigneT[]) =>
+  ['expedie', 'partiel'].includes(t.statut) || (t.statut === 'ecart' && lignes.some((l) => reste(l) > 0));
 const surplus = (l: LigneT) => Math.max(0, (l.quantite_recue ?? 0) - (l.quantite_expediee ?? 0));
 
 function useDroitsLieux() {
@@ -279,14 +283,14 @@ function NouveauTransfert({ lieu, fermer, apres, brouillon }: { lieu?: Lieu; fer
   const destination = arrivee;
   useEffect(() => {
     void Promise.all([
-      supabase.from('produits').select('id, nom, marque, variante, code_barres, prix_vente, categorie_id, reference').eq('actif', true).order('nom').limit(5000),
+      toutLire((de, a) => supabase.from('produits').select('id, nom, marque, variante, code_barres, prix_vente, categorie_id, reference').eq('actif', true).order('nom').order('id').range(de, a)),
       chargerCouts(),
       supabase.from('routes_transfert').select('source_id, destination_id'),
     ]).then(([p, couts, ro]) => { setProduits(avecCouts((p.data ?? []) as Produit[], couts)); setRoutes((ro.data ?? []) as typeof routes); });
   }, []);
   useEffect(() => {
     if (!source) { setStockSrc({}); return; }
-    void supabase.from('stocks').select('produit_id, quantite').eq('boutique_id', source)
+    void toutLire((de, a) => supabase.from('stocks').select('produit_id, quantite').eq('boutique_id', source).order('produit_id').range(de, a))
       .then(({ data }) => setStockSrc(Object.fromEntries(((data ?? []) as { produit_id: string; quantite: number }[]).map((x) => [x.produit_id, x.quantite]))));
   }, [source]);
   const routeOk = (s: string, t: string) => !routes.some((r) => r.source_id === s) || routes.some((r) => r.source_id === s && r.destination_id === t);
@@ -476,7 +480,7 @@ function DetailTransfert({ id, fermer, apres }: { id: string; fermer: () => void
         {['demande', 'valide', 'prepare'].includes(s) && d.stock(t.source_id) && <button className="bouton" onClick={() => setAction('refuser')}>Refuser</button>}
         {(s === 'valide' || (s === 'demande' && autorise)) && d.stock(t.source_id) && <button className="bouton" onClick={() => setAction('preparer')}>Préparer</button>}
         {(['valide', 'prepare'].includes(s) || (s === 'demande' && autorise)) && d.stock(t.source_id) && <button className="bouton bouton-principal" onClick={() => setAction('expedier')}>Expédier</button>}
-        {['expedie', 'partiel'].includes(s) && d.agit(t.destination_id) && <button className="bouton bouton-principal" onClick={() => setAction('recevoir')}>Réceptionner</button>}
+        {resteARecevoir(t, lignes) && d.agit(t.destination_id) && <button className="bouton bouton-principal" onClick={() => setAction('recevoir')}>Réceptionner</button>}
         {(s === 'ecart' || (s === 'partiel' && enEcart)) && (d.gere(t.source_id) || d.gere(t.destination_id)) && <button className="bouton bouton-principal" onClick={() => setAction('regulariser')}>Régler les écarts</button>}
         {['brouillon', 'demande', 'valide', 'prepare'].includes(s) && (auteur || d.gere(t.source_id) || d.gere(t.destination_id)) &&
           <button className="bouton bouton-danger-doux" onClick={() => void confirmer('Annuler ce transfert ?', { titre: 'Annuler le transfert', bouton: 'Oui, annuler' }).then((ok) => { if (ok) void simple('annuler_transfert', { p_transfert: t.id }); })}>Annuler le transfert</button>}
@@ -585,6 +589,9 @@ function FormScan({ titre, aide, lignes, cible, bouton, reception, fermer, envoy
       pied={<>{erreur && <p className="alerte alerte-erreur fenetre-erreur">{erreur}</p>}<button className="bouton" onClick={fermer}>Retour</button>
         <button className="bouton" onClick={() => setQ(Object.fromEntries(lignes.map((l) => [l.produit_id, { recue: cible(l), endommagee: 0 }])))}>Tout conforme</button>
         <button className="bouton bouton-principal" onClick={async () => {
+          const rienCompte = lignes.every((l) => !q[l.produit_id].recue && !q[l.produit_id].endommagee);
+          if (reception && rienCompte && !(await confirmer('Toutes les quantités sont à 0 : aucun produit n’entrera dans le stock. Si tout est arrivé, revenez et touchez « Tout conforme ».',
+            { titre: 'Rien n’a été compté', bouton: 'Rien n’est arrivé' }))) return;
           const { error } = await envoyer(lignes.map((l) => ({ produit_id: l.produit_id, recue: q[l.produit_id].recue, endommagee: q[l.produit_id].endommagee })), obs, partielle);
           if (error) setErreur(messageErreur(error)); else await fait();
         }}>{bouton}</button></>}>
@@ -666,6 +673,7 @@ function FormRegulariser({ t, lignes, fermer, fait }: { t: Transfert; lignes: Li
           if (error) setErreur(messageErreur(error)); else await fait();
         }}>Valider les décisions</button></>}>
       <div className="formulaire">
+        {concernees.some((l) => reste(l) > 0) && <p className="alerte alerte-info petit">Les produits sont bien arrivés ? Ne les déclarez pas en perte : revenez et touchez <strong>Réceptionner</strong>, ils entreront dans le stock.</p>}
         {concernees.map((l) => {
           const v = dec[l.produit_id];
           return (
@@ -785,12 +793,12 @@ export function ReceptionsTransferts({ lieu, versArrivages }: { lieu: Lieu; vers
   const [erreur, setErreur] = useState('');
   const [ouvert, setOuvert] = useState<string | null>(null);
   const nom = (id: string) => lieux?.find((l) => l.id === id)?.nom ?? 'Lieu';
-  const champs = '*, lignes:lignes_transfert(produit_id, quantite_demandee, quantite_expediee, quantite_recue, produit:produits(nom, variante))';
+  const champs = '*, lignes:lignes_transfert(produit_id, quantite_demandee, quantite_expediee, quantite_recue, quantite_endommagee, quantite_regularisee, produit:produits(nom, variante))';
 
   const charger = useCallback(async () => {
     const [a, b] = await Promise.all([
       // En route : sans limite de période, un envoi ancien pas encore reçu doit rester visible.
-      supabase.from('transferts').select(champs).eq('destination_id', lieu.id).in('statut', ['expedie', 'partiel'])
+      supabase.from('transferts').select(champs).eq('destination_id', lieu.id).in('statut', ['expedie', 'partiel', 'ecart'])
         .order('expedie_le', { ascending: false }).limit(200),
       supabase.from('transferts').select(champs).eq('destination_id', lieu.id).in('statut', ['recu', 'ecart'])
         .gte('recu_le', periode.debut.toISOString()).lt('recu_le', periode.fin.toISOString())
@@ -798,8 +806,9 @@ export function ReceptionsTransferts({ lieu, versArrivages }: { lieu: Lieu; vers
     ]);
     const e = a.error ?? b.error;
     setErreur(e ? messageErreur(e) : '');
-    setEnRoute((a.data as unknown as Transfert[]) ?? []);
-    setRecus((b.data as unknown as Transfert[]) ?? []);
+    const aRecevoir = (t: Transfert) => resteARecevoir(t, (t.lignes ?? []) as unknown as LigneT[]);
+    setEnRoute(((a.data as unknown as Transfert[]) ?? []).filter(aRecevoir));
+    setRecus(((b.data as unknown as Transfert[]) ?? []).filter((t) => !aRecevoir(t)));
   }, [lieu.id, periode]);
   useEffect(() => { void charger(); }, [charger]);
 

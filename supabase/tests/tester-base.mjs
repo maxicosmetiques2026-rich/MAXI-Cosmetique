@@ -1162,6 +1162,22 @@ console.log('\nTransferts complets : brouillon, validation, préparation, transi
   await en(U.gerantB, 'select regulariser_transfert($1, $2::jsonb)', [t2, JSON.stringify([{ produit_id: huile, decision: 'accepter_surplus', motif: 'Un flacon de plus dans le carton' }])]);
   verifier('surplus retenu : retiré aussi du stock de départ', (await q(bA)) === avA2 - 1);
 
+  // Réception validée à 0 par erreur : la marchandise arrivée se réceptionne encore.
+  const tZero = (await creer(U.gerantB, { lignes: [{ produit_id: huile, quantite: 2 }] })).id;
+  await en(U.admin, 'select valider_transfert($1)', [tZero]);
+  await en(U.gerantA, 'select expedier_transfert($1, $2::jsonb)', [tZero, JSON.stringify([{ produit_id: huile, quantite: 2 }])]);
+  const avB3 = await q(bB);
+  const recevoir3 = (n) => un(U.gerantB, 'select receptionner_transfert($1, $2::jsonb) as r', [tZero, JSON.stringify([{ produit_id: huile, recue: n }])]);
+  verifier('réception à 0 : écart, stock inchangé', (await recevoir3(0)).r.statut === 'ecart' && (await q(bB)) === avB3);
+  verifier('après l’écart, le reste se réceptionne', (await recevoir3(2)).r.statut === 'recu' && (await q(bB)) === avB3 + 2);
+  await refuse('un transfert entièrement reçu ne se réceptionne pas deux fois', U.gerantB, 'select receptionner_transfert($1, $2::jsonb)', [tZero, JSON.stringify([{ produit_id: huile, recue: 2 }])]);
+  const tCasse = (await creer(U.gerantB, { lignes: [{ produit_id: huile, quantite: 1 }] })).id;
+  await en(U.admin, 'select valider_transfert($1)', [tCasse]);
+  await en(U.gerantA, 'select expedier_transfert($1, $2::jsonb)', [tCasse, JSON.stringify([{ produit_id: huile, quantite: 1 }])]);
+  await en(U.gerantB, 'select receptionner_transfert($1, $2::jsonb)', [tCasse, JSON.stringify([{ produit_id: huile, endommagee: 1 }])]);
+  await refuse('écart sans rien en transit : pas de nouvelle réception', U.gerantB, 'select receptionner_transfert($1, $2::jsonb)', [tCasse, JSON.stringify([{ produit_id: huile, recue: 1 }])]);
+  await en(U.gerantB, 'select regulariser_transfert($1, $2::jsonb)', [tCasse, JSON.stringify([{ produit_id: huile, decision: 'perte', motif: 'Flacon cassé' }])]);
+
   await en(U.admin, `select definir_droit($1, 'transfert_consulter', false)`, [U.gerantB]);
   verifier('droit de consulter retiré : plus aucun transfert visible', (await en(U.gerantB, 'select id from transferts')).length === 0);
   await en(U.admin, `select definir_droit($1, 'transfert_consulter', true)`, [U.gerantB]);

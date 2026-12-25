@@ -8,6 +8,7 @@ import { useSession } from '../session';
 import { Interrupteur } from './Parametres';
 import { envoyerPhoto, PhotoProduit } from './StockPlus';
 import { CommandesEnLigne, ReglagesCommande } from './CommandesEnLigne';
+import { toutLire } from '../lectureEntiere';
 
 // Module « Site web » : ce que les visiteurs voient sur la boutique en ligne.
 // Tout se règle ici, sans toucher au code : produits publiés, fiche vitrine,
@@ -100,8 +101,8 @@ function ProduitsEnLigne() {
   const [occupe, setOccupe] = useState(false);
   const charger = useCallback(async () => {
     const [p, c] = await Promise.all([
-      supabase.from('produits').select('id, nom, marque, variante, prix_vente, photo_url, publie, recommande, details, conseils, galerie, description, categorie_id, actif, vente_bloquee')
-        .eq('actif', true).order('nom'),
+      toutLire((de, a) => supabase.from('produits').select('id, nom, marque, variante, prix_vente, photo_url, publie, recommande, details, conseils, galerie, description, categorie_id, actif, vente_bloquee')
+        .eq('actif', true).order('nom').order('id').range(de, a)),
       supabase.from('categories').select('id, nom'),
     ]);
     if (p.error) setMessage(messageErreur(p.error));
