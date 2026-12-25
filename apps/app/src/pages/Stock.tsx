@@ -20,6 +20,7 @@ import { prochesDe, type ProduitCompare } from '../doublons';
 import { ReceptionsTransferts } from './Transferts';
 export { CHAMPS_CATEGORIE, categoriesDeLEnseigne };
 import { Alertes, envoyerPhoto, FormReception, Fournisseurs, Inventaires, LotsProduit, PhotoProduit, Receptions, useArrivages, useFournisseurs, type Arrivage } from './StockPlus';
+import { toutLire } from '../lectureEntiere';
 
 // Stock d'une boutique ou d'un magasin : les produits par catégorie, la quantité de chacun,
 // la recherche, et l'historique des mouvements filtré par date.
@@ -105,10 +106,10 @@ export function Stock({ lieu }: { lieu: Lieu }) {
     // Chaque lecture est gardée sur l'appareil : sans réseau, la dernière copie sert.
     // Les plus longues d'abord : le navigateur n'ouvre que quelques connexions à la fois.
     const [k, p, couts, s, c, r] = await Promise.all([
-      avecCopie(`stock-prix-${lieu.id}`, () => supabase.rpc('catalogue_boutique', { p_boutique: lieu.id })),
-      avecCopie('stock-produits', () => supabase.from('produits').select(CHAMPS_PRODUIT).eq('actif', true).order('nom').limit(5000)),
+      avecCopie(`stock-prix-${lieu.id}`, () => toutLire((de, a) => supabase.rpc('catalogue_boutique', { p_boutique: lieu.id }).order('nom').order('produit_id').range(de, a))),
+      avecCopie('stock-produits', () => toutLire((de, a) => supabase.from('produits').select(CHAMPS_PRODUIT).eq('actif', true).order('nom').order('id').range(de, a))),
       chargerCouts(),
-      avecCopie(`stock-${lieu.id}`, () => supabase.from('stocks').select('produit_id, quantite, seuil_alerte').eq('boutique_id', lieu.id)),
+      avecCopie(`stock-${lieu.id}`, () => toutLire((de, a) => supabase.from('stocks').select('produit_id, quantite, seuil_alerte').eq('boutique_id', lieu.id).order('produit_id').range(de, a))),
       avecCopie('stock-categories-v2', () => supabase.from('categories').select(CHAMPS_CATEGORIE).eq('actif', true).order('ordre').order('nom')),
       avecCopie('stock-seuil', () => supabase.from('parametres').select('valeur').eq('cle', 'seuil_critique_defaut').maybeSingle()),
     ]);
@@ -720,7 +721,7 @@ export function FormProduit({ produit, categories, chemin, fermer, apres, codeIn
   const [catalogue, setCatalogue] = useState<ProduitCompare[]>([]);
   useEffect(() => {
     if (produit) return;
-    void supabase.from('produits').select('id, nom, variante').eq('actif', true).limit(10000)
+    void toutLire((de, a) => supabase.from('produits').select('id, nom, variante').eq('actif', true).order('id').range(de, a))
       .then(({ data }) => setCatalogue((data ?? []) as ProduitCompare[]));
   }, [produit]);
   const proches = useMemo(() => (produit ? [] : prochesDe(f.nom, f.variante, catalogue)), [produit, f.nom, f.variante, catalogue]);
@@ -1054,8 +1055,8 @@ function RenseignerPrixAchat({ produits, qte, fermer, apres }: { produits: Produ
   }
   return (
     <Fenetre titre="Renseigner les prix d’achat" sousTitre={`${produits.length} produit${produits.length > 1 ? 's' : ''} sans prix d’achat · ceux en stock d’abord`} icone="argent" fermer={fermer} large
-      pied={<div className="rangee-actions"><button className="bouton" onClick={fermer}>Fermer</button>
-        <button className="bouton bouton-principal" disabled={occupe || !remplis.length} onClick={() => void enregistrer()}>Enregistrer {remplis.length || ''}</button></div>}>
+      pied={<>{etat && <p className="alerte alerte-erreur fenetre-erreur" role="alert">{etat}</p>}<div className="rangee-actions"><button className="bouton" onClick={fermer}>Fermer</button>
+        <button className="bouton bouton-principal" disabled={occupe || !remplis.length} onClick={() => void enregistrer()}>Enregistrer {remplis.length || ''}</button></div></>}>
       <div className="pile-serree">
         <p className="discret petit">Le prix d’achat reste confidentiel : il sert aux marges et à la valeur du stock. Seules la directrice et l’assistante le saisissent.</p>
         <label className="champ"><span>Rechercher</span><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, marque ou code-barres" /></label>
@@ -1067,7 +1068,6 @@ function RenseignerPrixAchat({ produits, qte, fermer, apres }: { produits: Produ
               value={valeurs[p.id] ?? ''} onChange={(e) => setValeurs((v) => ({ ...v, [p.id]: e.target.value }))} />
           </div></li>
         ))}</ul>
-        {etat && <p className="alerte alerte-erreur">{etat}</p>}
       </div>
     </Fenetre>
   );

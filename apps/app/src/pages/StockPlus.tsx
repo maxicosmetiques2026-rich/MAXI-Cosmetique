@@ -10,6 +10,7 @@ import { messageErreur, supabase } from '../supabase';
 import { useSession } from '../session';
 import { avecCopie, executerOuGarder } from '../fileVentes';
 import { chargerCouts } from '../couts';
+import { toutLire } from '../lectureEntiere';
 import { memeCode } from '../etiquettes';
 import { CHAMPS_CATEGORIE, CHAMPS_PRODUIT, categoriesDeLEnseigne, FormProduit, type Categorie, type Produit } from './Stock';
 import { ChoixCategorie } from './Packs';
@@ -813,7 +814,7 @@ function EcranInventaire({ inv, lieu, produits, categories, peutValider, peutAnn
   const [filtre, setFiltre] = useState<'tous' | 'ecarts' | 'manquants'>('tous');
   const enCours = inv.statut === 'en_cours';
   const charger = useCallback(async () => {
-    const { data, error, copie } = await avecCopie(`inventaire-${inv.id}`, () => supabase.rpc('etat_inventaire', { p_inventaire: inv.id }));
+    const { data, error, copie } = await avecCopie(`inventaire-${inv.id}`, () => toutLire((de, a) => supabase.rpc('etat_inventaire', { p_inventaire: inv.id }).order('compte', { ascending: false }).order('categorie').order('produit').order('produit_id').range(de, a)));
     if (error) setErreur(messageErreur(error));
     if (copie) setMessage('Hors connexion : les comptages sont gardés sur cet appareil et partiront au retour du réseau.');
     setEtat((data as LigneEtat[]) ?? []);

@@ -8,6 +8,7 @@ import { useSession } from '../session';
 import { messageErreur, supabase } from '../supabase';
 import type { Produit } from './Stock';
 import { ChampScan } from './StockPlus';
+import { toutLire } from '../lectureEntiere';
 
 // Ventes au marché : un agent commercial part avec des articles (moto tricycle), revient,
 // on compte ce qu'il rapporte. Vendu = emporté − rapporté ; la base enregistre la vente
@@ -38,7 +39,7 @@ function useCatalogue(boutique: string) {
   const [articles, setArticles] = useState<Article[]>([]);
   useEffect(() => {
     if (!boutique) { setArticles([]); return; }
-    void supabase.rpc('catalogue_boutique', { p_boutique: boutique }).then(({ data }) => setArticles((data ?? []) as Article[]));
+    void toutLire((de, a) => supabase.rpc('catalogue_boutique', { p_boutique: boutique }).order('nom').order('produit_id').range(de, a)).then(({ data }) => setArticles((data ?? []) as Article[]));
   }, [boutique]);
   const produits = useMemo(() => articles.filter((a) => a.quantite > 0).map((a) => ({
     id: a.produit_id, nom: a.nom, marque: a.marque, variante: a.variante, code_barres: a.code_barres, prix_vente: a.prix, prix_achat: null, categorie_id: a.categorie_id,

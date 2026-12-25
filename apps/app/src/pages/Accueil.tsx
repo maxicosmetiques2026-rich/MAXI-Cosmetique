@@ -14,6 +14,7 @@ import type { Boutique, Enseigne } from '../supabase';
 import { messageErreur } from '../supabase';
 import { FiltrePeriode, joursDe, periodeJour, type Periode } from '../Periode';
 import { VueGlobale } from './TableauGlobal';
+import { toutLire } from '../lectureEntiere';
 
 // Tableau de bord : uniquement des données réelles, lues sous les règles d'accès
 // de chacun (un vendeur voit ses ventes, la direction tout le groupe).
@@ -764,7 +765,7 @@ function TuilePacks({ boutique, style }: { boutique: string; style?: CSSProperti
   const [packs, setPacks] = useState<{ produit_id: string; nom: string; variante: string | null; prix: number; quantite: number; vente_bloquee?: boolean }[] | null>(null);
   const [ouvert, setOuvert] = useState(false);
   useEffect(() => {
-    void supabase.rpc('catalogue_boutique', { p_boutique: boutique }).then(({ data }) =>
+    void toutLire((de, a) => supabase.rpc('catalogue_boutique', { p_boutique: boutique }).order('nom').order('produit_id').range(de, a)).then(({ data }) =>
       setPacks(((data ?? []) as { produit_id: string; nom: string; variante: string | null; prix: number; quantite: number; est_pack?: boolean; vente_bloquee?: boolean }[]).filter((a) => a.est_pack)));
   }, [boutique]);
   const dispo = (packs ?? []).filter((p) => p.quantite > 0 && !p.vente_bloquee).length;

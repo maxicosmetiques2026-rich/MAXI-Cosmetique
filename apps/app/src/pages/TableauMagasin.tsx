@@ -8,6 +8,7 @@ import { avecCouts, chargerCouts } from '../couts';
 import { useSession } from '../session';
 import { CHAMPS_PRODUIT, type Produit } from './Stock';
 import { FormReception, useArrivages } from './StockPlus';
+import { toutLire } from '../lectureEntiere';
 
 // Tableau de bord d'un magasin : un dépôt, pas une boutique.
 // Ce qui compte ici : ce qu'il y a en stock et ce que ça vaut, ce qui va périmer,
@@ -37,7 +38,7 @@ export function TableauMagasin({ lieu }: { lieu: Lieu }) {
   async function ouvrirArrivage() {
     setArrivage(true);
     if (!produits) {
-      const [p, couts] = await Promise.all([supabase.from('produits').select(CHAMPS_PRODUIT).eq('actif', true).order('nom').limit(5000), chargerCouts()]);
+      const [p, couts] = await Promise.all([toutLire((de, a) => supabase.from('produits').select(CHAMPS_PRODUIT).eq('actif', true).order('nom').order('id').range(de, a)), chargerCouts()]);
       setProduits(avecCouts((p.data ?? []) as unknown as Produit[], couts));
     }
   }
@@ -47,7 +48,7 @@ export function TableauMagasin({ lieu }: { lieu: Lieu }) {
     const aujourdhui = new Date().toISOString().slice(0, 10);
     const dans60 = new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10);
     void Promise.all([
-      supabase.from('stocks').select('produit_id, quantite, seuil_alerte, produit:produits(nom, variante, prix_vente)').eq('boutique_id', lieu.id),
+      toutLire((de, a) => supabase.from('stocks').select('produit_id, quantite, seuil_alerte, produit:produits(nom, variante, prix_vente)').eq('boutique_id', lieu.id).order('produit_id').range(de, a)),
       supabase.from('parametres').select('valeur').eq('cle', 'seuil_critique_defaut').maybeSingle(),
       supabase.from('mouvements_stock').select('produit_id, peremption').eq('boutique_id', lieu.id).not('peremption', 'is', null).gte('peremption', aujourdhui).lte('peremption', dans60).order('peremption'),
       supabase.from('transferts').select('id, numero, destination_id, statut, demande_le, destination:boutiques!transferts_destination_id_fkey(nom)').eq('source_id', lieu.id).eq('statut', 'demande').order('demande_le'),

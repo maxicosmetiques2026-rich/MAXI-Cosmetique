@@ -17,6 +17,7 @@ import { messageErreur, supabase } from '../supabase';
 import { CHAMPS_CATEGORIE, categoriesDeLEnseigne } from '../categories';
 import { ChoixClient, lireCopieClients, nomClient, type Client, type Situation } from './Clients';
 import { confirmer } from '../Confirmation';
+import { toutLire } from '../lectureEntiere';
 
 // Caisse rapide : on ouvre la caisse avec un fond, on scanne ou on touche les articles,
 // on encaisse en espèces, TMoney, Flooz, carte ou un mélange, la monnaie est calculée,
@@ -172,7 +173,7 @@ export function Caisse({ lieu }: { lieu: Lieu }) {
   }, [lieu.id]);
   const chargerArticles = useCallback(async () => {
     const [c, k] = await Promise.all([
-      supabase.rpc('catalogue_boutique', { p_boutique: lieu.id }),
+      toutLire((de, a) => supabase.rpc('catalogue_boutique', { p_boutique: lieu.id }).order('nom').order('produit_id').range(de, a)),
       supabase.from('categories').select(CHAMPS_CATEGORIE).eq('actif', true).order('ordre').order('nom'),
     ]);
     if (c.error) {
